@@ -1,23 +1,24 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Building2, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 import { useUser } from '@/components/ui/header/hooks/user';
 import { DepartamentosToolbar } from './DepartamentosToolbar';
-import { DepartamentosTable } from './DepartamentosTable';
 import { DepartamentosCards } from './DepartamentosCards';
 import { DepartamentosPagination } from './DepartamentosPagination';
-import { DepartamentoDetalheModal } from './DepartamentoDetalheModal';
 import { exportarDepartamentosCsv } from '../services/departamentosService';
 import type { UseDepartamentosReturn } from '../hooks/useDepartamentos';
+import type { Departamento } from '../types';
 
 interface DepartamentosPanelProps {
   departamentos: UseDepartamentosReturn;
 }
 
 export function DepartamentosPanel({ departamentos }: DepartamentosPanelProps) {
+  const router = useRouter();
   const { user } = useUser();
   const canManageModulos = Boolean(user);
 
@@ -35,16 +36,13 @@ export function DepartamentosPanel({ departamentos }: DepartamentosPanelProps) {
     isLoading,
     error,
     reload,
-    selectedDetail,
-    isLoadingDetail,
-    openDetail,
-    closeDetail,
-    catalogoModulos,
     isSyncingModulos,
-    isSavingModulos,
     handleSyncModulos,
-    handleSaveDepartamentoModulos,
   } = departamentos;
+
+  const handleNavigateToDepartamento = (dep: Departamento) => {
+    router.push(`/departamentos/${encodeURIComponent(dep.id)}`);
+  };
 
   const handleExportCsv = () => {
     if (items.length === 0) {
@@ -66,19 +64,6 @@ export function DepartamentosPanel({ departamentos }: DepartamentosPanelProps) {
         err instanceof Error
           ? err.message
           : 'Não foi possível sincronizar os módulos do sistema.'
-      );
-    }
-  };
-
-  const onSaveModulosModal = async (departamentoId: string, modulosSlugs: string[]) => {
-    try {
-      await handleSaveDepartamentoModulos(departamentoId, modulosSlugs);
-      toast.success('Módulos do departamento salvos no banco com sucesso!');
-    } catch (err) {
-      toast.error(
-        err instanceof Error
-          ? err.message
-          : 'Não foi possível atualizar os módulos do departamento.'
       );
     }
   };
@@ -141,11 +126,7 @@ export function DepartamentosPanel({ departamentos }: DepartamentosPanelProps) {
         </div>
       ) : (
         <div className="space-y-4">
-          {viewMode === 'table' ? (
-            <DepartamentosTable items={items} onViewDetail={openDetail} />
-          ) : (
-            <DepartamentosCards items={items} onViewDetail={openDetail} />
-          )}
+          <DepartamentosCards items={items} onViewDetail={handleNavigateToDepartamento} />
 
           <DepartamentosPagination
             currentPage={page}
@@ -156,18 +137,6 @@ export function DepartamentosPanel({ departamentos }: DepartamentosPanelProps) {
           />
         </div>
       )}
-
-      {/* Modal de Detalhes, Equipe e Módulos do Departamento */}
-      <DepartamentoDetalheModal
-        open={Boolean(selectedDetail)}
-        departamento={selectedDetail}
-        catalogoModulos={catalogoModulos}
-        canManageModulos={canManageModulos}
-        isLoading={isLoadingDetail}
-        isSavingModulos={isSavingModulos}
-        onSaveModulos={onSaveModulosModal}
-        onClose={closeDetail}
-      />
     </motion.div>
   );
 }

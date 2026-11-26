@@ -1,5 +1,7 @@
 export type DepartamentosViewMode = 'table' | 'cards';
 
+export type DepartamentoDetalheSubModule = 'colaboradores' | 'modulos';
+
 export type ModuloStatus = 'ativo' | 'em_breve' | 'desativado';
 
 export interface ModuloSistema {

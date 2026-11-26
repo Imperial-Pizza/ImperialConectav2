@@ -1,8 +1,6 @@
 'use client';
 
 import {
-  LayoutGrid,
-  LayoutList,
   RefreshCw,
   Search,
   X,
@@ -50,9 +48,11 @@ export function DepartamentosToolbar({
             onClick={onSyncModulos}
             disabled={isSyncingModulos}
             title="Sincronizar manifesto de módulos do sistema com o banco de dados"
-            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-bold transition-all shadow-xs cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-white hover:bg-slate-50 active:scale-[0.98] border border-slate-200/90 hover:border-slate-300 text-slate-700 hover:text-slate-900 text-xs font-bold transition-all shadow-2xs hover:shadow-xs cursor-pointer shrink-0 disabled:opacity-50 disabled:pointer-events-none group"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isSyncingModulos ? 'animate-spin' : ''}`} />
+            <div className="w-6 h-6 rounded-lg bg-red-50 text-red-600 flex items-center justify-center group-hover:bg-red-100/80 transition-colors">
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingModulos ? 'animate-spin' : ''}`} />
+            </div>
             <span>{isSyncingModulos ? 'Sincronizando...' : 'Sincronizar Módulos'}</span>
           </button>
         )}
@@ -88,43 +88,7 @@ export function DepartamentosToolbar({
           )}
         </div>
 
-        {/* Lado Direito: Alternador Lista / Cards */}
-        <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-          <div
-            className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80 shrink-0 shadow-2xs"
-            role="group"
-            aria-label="Modo de visualização"
-          >
-            <button
-              type="button"
-              onClick={() => onViewModeChange('table')}
-              title="Visualização em Lista"
-              aria-label="Visualização em Lista"
-              aria-pressed={viewMode === 'table'}
-              className={`p-2 rounded-lg transition-all cursor-pointer ${
-                viewMode === 'table'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-400 hover:text-slate-700'
-              }`}
-            >
-              <LayoutList className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onViewModeChange('cards')}
-              title="Visualização em Cards"
-              aria-label="Visualização em Cards"
-              aria-pressed={viewMode === 'cards'}
-              className={`p-2 rounded-lg transition-all cursor-pointer ${
-                viewMode === 'cards'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-400 hover:text-slate-700'
-              }`}
-            >
-              <LayoutGrid className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
+        {/* Lado Direito: Alternador Lista / Cards removido conforme solicitado, mantendo apenas cards */}
       </div>
     </div>
   );

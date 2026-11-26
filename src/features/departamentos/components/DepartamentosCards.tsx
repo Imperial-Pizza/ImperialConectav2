@@ -5,7 +5,6 @@ import {
   Building2,
   Clock,
   Eye,
-  Hash,
   Users,
 } from 'lucide-react';
 import type { Departamento } from '../types';
@@ -88,19 +87,6 @@ export function DepartamentosCards({ items, onViewDetail }: DepartamentosCardsPr
                   </div>
                 )}
               </div>
-
-              {/* Detalhes do Departamento */}
-              <dl className="space-y-2 pt-3 border-t border-slate-100 text-xs">
-                <div className="flex justify-between items-center gap-2">
-                  <dt className="text-slate-400 font-medium flex items-center gap-1 shrink-0">
-                    <Hash className="w-3.5 h-3.5 text-amber-500" />
-                    Centro de Custo:
-                  </dt>
-                  <dd className="font-mono font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/70 text-[11px]">
-                    {item.centroCusto || 'N/A'}
-                  </dd>
-                </div>
-              </dl>
 
               {/* Rodapé de Ação */}
               <div
