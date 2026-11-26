@@ -5,6 +5,10 @@ import type {
   DepartamentoDetailResponse,
   DepartamentosListResponse,
   DepartamentosStatsResponse,
+  DepartamentoUpdateModulosResponse,
+  ModuloManifestItem,
+  ModulosListResponse,
+  ModulosSyncResponse,
 } from '../types';
 
 const AUTH_API_URL = process.env.NEXT_PUBLIC_AUTH_API_URL || 'http://localhost:8020/api';
@@ -26,7 +30,6 @@ function getHeaders(): HeadersInit {
 async function handleResponse<T>(response: Response, fallbackMessage: string): Promise<T> {
   if (response.status === 401) {
     forceLogoutAndRedirect();
-    // Mantém a Promise pendente enquanto o navegador redireciona para / (evita exibir banner de erro)
     return new Promise<T>(() => {});
   }
 
@@ -66,7 +69,7 @@ export const departamentosApi = {
     );
   },
 
-  /** GET /api/departamentos/stats — obtém totais de departamentos e colaboradores */
+  /** GET /api/departamentos/stats — obtém totais de departamentos, colaboradores e módulos */
   obterStats: async (): Promise<DepartamentosStatsResponse> => {
     const response = await fetch(`${AUTH_API_URL}/departamentos/stats`, {
       method: 'GET',
@@ -79,7 +82,7 @@ export const departamentosApi = {
     );
   },
 
-  /** GET /api/departamentos/{id} — obtém detalhes do departamento + lista de colaboradores */
+  /** GET /api/departamentos/{id} — obtém detalhes do departamento + lista de colaboradores + módulos */
   obterDetalhe: async (id: string): Promise<DepartamentoDetailResponse> => {
     const response = await fetch(`${AUTH_API_URL}/departamentos/${encodeURIComponent(id)}`, {
       method: 'GET',
@@ -91,5 +94,64 @@ export const departamentosApi = {
       'Erro ao carregar detalhes do departamento.'
     );
   },
-};
 
+  /** GET /api/modulos — lista o catálogo de módulos persistidos no banco */
+  listarModulos: async (status?: string): Promise<ModulosListResponse> => {
+    const url = new URL(`${AUTH_API_URL}/modulos`);
+    if (status && status.trim() !== '') {
+      url.searchParams.set('status', status.trim());
+    }
+
+    const response = await fetch(url.toString(), {
+      method: 'GET',
+      headers: getHeaders(),
+    });
+
+    return handleResponse<ModulosListResponse>(
+      response,
+      'Erro ao carregar o catálogo de módulos do sistema.'
+    );
+  },
+
+  /** POST /api/modulos/sync — sincroniza o manifesto de módulos do frontend com o banco de dados */
+  sincronizarModulos: async (
+    modulos: ModuloManifestItem[],
+    deactivateMissing = true
+  ): Promise<ModulosSyncResponse> => {
+    const response = await fetch(`${AUTH_API_URL}/modulos/sync`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({
+        modulos,
+        deactivateMissing,
+      }),
+    });
+
+    return handleResponse<ModulosSyncResponse>(
+      response,
+      'Erro ao sincronizar os módulos do sistema com o banco de dados.'
+    );
+  },
+
+  /** PUT /api/departamentos/{id}/modulos — salva os módulos vinculados ao departamento */
+  salvarModulosDepartamento: async (
+    departamentoId: string,
+    modulosSlugs: string[]
+  ): Promise<DepartamentoUpdateModulosResponse> => {
+    const response = await fetch(
+      `${AUTH_API_URL}/departamentos/${encodeURIComponent(departamentoId)}/modulos`,
+      {
+        method: 'PUT',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          modulos: modulosSlugs,
+        }),
+      }
+    );
+
+    return handleResponse<DepartamentoUpdateModulosResponse>(
+      response,
+      'Erro ao atualizar os módulos vinculados ao departamento.'
+    );
+  },
+};

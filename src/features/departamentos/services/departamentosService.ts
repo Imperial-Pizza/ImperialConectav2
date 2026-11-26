@@ -1,9 +1,13 @@
 import { departamentosApi } from '../apis/departamentosApi';
+import { SYSTEM_MODULES_MANIFEST } from '../modules.manifest';
 import type {
   Departamento,
   DepartamentoDetalhe,
   DepartamentosListResponse,
   DepartamentosStatsResponse,
+  DepartamentoUpdateModulosResponse,
+  ModuloSistema,
+  ModulosSyncResponse,
 } from '../types';
 
 export async function fetchDepartamentos(params?: {
@@ -23,6 +27,22 @@ export async function fetchDepartamentosStats(): Promise<DepartamentosStatsRespo
   return departamentosApi.obterStats();
 }
 
+export async function fetchCatalogoModulos(status?: string): Promise<ModuloSistema[]> {
+  const res = await departamentosApi.listarModulos(status);
+  return res.items || [];
+}
+
+export async function syncModulosDoSistema(): Promise<ModulosSyncResponse> {
+  return departamentosApi.sincronizarModulos(SYSTEM_MODULES_MANIFEST, true);
+}
+
+export async function updateDepartamentoModulos(
+  departamentoId: string,
+  modulosSlugs: string[]
+): Promise<DepartamentoUpdateModulosResponse> {
+  return departamentosApi.salvarModulosDepartamento(departamentoId, modulosSlugs);
+}
+
 export function exportarDepartamentosCsv(items: Departamento[]): void {
   if (typeof window === 'undefined' || items.length === 0) return;
 
@@ -33,6 +53,8 @@ export function exportarDepartamentosCsv(items: Departamento[]): void {
     'Gestor Responsável',
     'E-mail',
     'Colaboradores',
+    'Módulos Vinculados',
+    'Disponível',
     'Descrição',
   ];
 
@@ -49,6 +71,8 @@ export function exportarDepartamentosCsv(items: Departamento[]): void {
       d.gestor,
       d.email,
       d.colaboradoresCount,
+      (d.modulos || []).map((m) => m.nome).join(', '),
+      d.disponivel !== false ? 'Sim' : 'Em Breve',
       d.descricao,
     ]
       .map(escapeCsv)
@@ -64,4 +88,3 @@ export function exportarDepartamentosCsv(items: Departamento[]): void {
   link.click();
   URL.revokeObjectURL(url);
 }
-

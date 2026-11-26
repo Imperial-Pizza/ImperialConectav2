@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { Building2, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
+import { useUser } from '@/components/ui/header/hooks/user';
 import { DepartamentosToolbar } from './DepartamentosToolbar';
 import { DepartamentosTable } from './DepartamentosTable';
 import { DepartamentosCards } from './DepartamentosCards';
@@ -17,6 +18,9 @@ interface DepartamentosPanelProps {
 }
 
 export function DepartamentosPanel({ departamentos }: DepartamentosPanelProps) {
+  const { user } = useUser();
+  const canManageModulos = Boolean(user);
+
   const {
     items,
     total,
@@ -35,6 +39,11 @@ export function DepartamentosPanel({ departamentos }: DepartamentosPanelProps) {
     isLoadingDetail,
     openDetail,
     closeDetail,
+    catalogoModulos,
+    isSyncingModulos,
+    isSavingModulos,
+    handleSyncModulos,
+    handleSaveDepartamentoModulos,
   } = departamentos;
 
   const handleExportCsv = () => {
@@ -46,6 +55,34 @@ export function DepartamentosPanel({ departamentos }: DepartamentosPanelProps) {
     toast.success('Planilha de departamentos exportada com sucesso!');
   };
 
+  const onSyncClick = async () => {
+    try {
+      const res = await handleSyncModulos();
+      toast.success(
+        `Módulos sincronizados no banco (${res.created} novos, ${res.updated} atualizados).`
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível sincronizar os módulos do sistema.'
+      );
+    }
+  };
+
+  const onSaveModulosModal = async (departamentoId: string, modulosSlugs: string[]) => {
+    try {
+      await handleSaveDepartamentoModulos(departamentoId, modulosSlugs);
+      toast.success('Módulos do departamento salvos no banco com sucesso!');
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível atualizar os módulos do departamento.'
+      );
+    }
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -54,13 +91,16 @@ export function DepartamentosPanel({ departamentos }: DepartamentosPanelProps) {
       transition={{ duration: 0.3 }}
       className="space-y-6"
     >
-      {/* Toolbar (Sem KPIs no topo, conforme solicitado) */}
+      {/* Toolbar */}
       <DepartamentosToolbar
         search={search}
         viewMode={viewMode}
         isLoading={isLoading}
+        isSyncingModulos={isSyncingModulos}
+        canManageModulos={canManageModulos}
         onSearchChange={setSearch}
         onViewModeChange={setViewMode}
+        onSyncModulos={onSyncClick}
         onExportCsv={handleExportCsv}
         onRefresh={reload}
       />
@@ -117,14 +157,17 @@ export function DepartamentosPanel({ departamentos }: DepartamentosPanelProps) {
         </div>
       )}
 
-      {/* Modal de Detalhes e Equipe do Departamento */}
+      {/* Modal de Detalhes, Equipe e Módulos do Departamento */}
       <DepartamentoDetalheModal
         open={Boolean(selectedDetail)}
         departamento={selectedDetail}
+        catalogoModulos={catalogoModulos}
+        canManageModulos={canManageModulos}
         isLoading={isLoadingDetail}
+        isSavingModulos={isSavingModulos}
+        onSaveModulos={onSaveModulosModal}
         onClose={closeDetail}
       />
     </motion.div>
   );
 }
-

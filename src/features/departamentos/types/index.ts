@@ -1,5 +1,32 @@
 export type DepartamentosViewMode = 'table' | 'cards';
 
+export type ModuloStatus = 'ativo' | 'em_breve' | 'desativado';
+
+export interface ModuloSistema {
+  id: string;
+  slug: string;
+  nome: string;
+  descricao: string;
+  rota: string;
+  icone: string;
+  status: ModuloStatus;
+  ordem: number;
+  origem?: 'sync' | 'manual';
+  departamentosCount?: number | null;
+  lastSyncedAt?: string | null;
+}
+
+export interface ModuloManifestItem {
+  slug: string;
+  nome: string;
+  descricao: string;
+  rota: string;
+  icone: string;
+  status: ModuloStatus;
+  ordem: number;
+  departamentosCodigos?: string[];
+}
+
 export interface Departamento {
   id: string;
   nome: string;
@@ -9,6 +36,8 @@ export interface Departamento {
   email: string;
   descricao: string;
   colaboradoresCount: number;
+  modulos: ModuloSistema[];
+  disponivel: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -50,5 +79,30 @@ export interface DepartamentosStatsResponse {
   message: string;
   totalDepartamentos: number;
   totalColaboradores: number;
+  totalModulos?: number;
+  modulosAtivos?: number;
 }
 
+export interface ModulosListResponse {
+  success: boolean;
+  message: string;
+  total: number;
+  items: ModuloSistema[];
+}
+
+export interface ModulosSyncResponse {
+  success: boolean;
+  message: string;
+  created: number;
+  updated: number;
+  deactivated: number;
+  items: ModuloSistema[];
+}
+
+export interface DepartamentoUpdateModulosResponse {
+  success: boolean;
+  message: string;
+  departamentoId: string;
+  modulos: ModuloSistema[];
+  disponivel: boolean;
+}

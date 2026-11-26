@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  Download,
   LayoutGrid,
   LayoutList,
   RefreshCw,
@@ -14,52 +13,55 @@ interface DepartamentosToolbarProps {
   search: string;
   viewMode: DepartamentosViewMode;
   isLoading?: boolean;
+  isSyncingModulos?: boolean;
+  canManageModulos?: boolean;
   onSearchChange: (value: string) => void;
   onViewModeChange: (mode: DepartamentosViewMode) => void;
-  onExportCsv: () => void;
-  onRefresh: () => void;
+  onSyncModulos?: () => void;
+  onExportCsv?: () => void;
+  onRefresh?: () => void;
 }
 
 export function DepartamentosToolbar({
   search,
   viewMode,
-  isLoading = false,
+  isSyncingModulos = false,
+  canManageModulos = false,
   onSearchChange,
   onViewModeChange,
-  onExportCsv,
-  onRefresh,
+  onSyncModulos,
 }: DepartamentosToolbarProps) {
   return (
     <div className="bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-xs space-y-4 sm:space-y-6">
-      {/* Seção 1: Cabeçalho com Título e Ações */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+      {/* Seção 1: Cabeçalho com Título + Botão de Sincronização de Módulos */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-lg sm:text-2xl font-black text-slate-900 tracking-tight leading-tight">
             Departamentos Cadastrados
           </h1>
           <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 sm:mt-1">
-            Visualize todos os setores, centros de custo, gestores responsáveis e equipes da Imperial Pizza
+            Visualize os setores, centros de custo, equipes e os módulos do sistema vinculados no banco
           </p>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
+        {canManageModulos && onSyncModulos && (
           <button
             type="button"
-            onClick={onRefresh}
-            disabled={isLoading}
-            className="flex-1 sm:flex-none px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-[0.98] text-slate-700 text-xs font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer shadow-2xs disabled:opacity-60"
-            title="Atualizar lista de departamentos"
+            onClick={onSyncModulos}
+            disabled={isSyncingModulos}
+            title="Sincronizar manifesto de módulos do sistema com o banco de dados"
+            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-bold transition-all shadow-xs cursor-pointer shrink-0"
           >
-            <RefreshCw className={`w-4 h-4 text-slate-600 shrink-0 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Atualizar</span>
+            <RefreshCw className={`w-3.5 h-3.5 ${isSyncingModulos ? 'animate-spin' : ''}`} />
+            <span>{isSyncingModulos ? 'Sincronizando...' : 'Sincronizar Módulos'}</span>
           </button>
-        </div>
+        )}
       </div>
 
       {/* Linha Divisória Sutil */}
       <div className="border-t border-slate-100" />
 
-      {/* Seção 2: Linha Principal (Busca, Exportar e Modo de Visualização) */}
+      {/* Seção 2: Linha Principal (Busca e Modo de Visualização) */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         {/* Campo de Busca Expansível */}
         <div className="relative flex-1 max-w-lg min-w-0">
@@ -70,7 +72,7 @@ export function DepartamentosToolbar({
             type="text"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Buscar por nome, código, gestor ou centro de custo..."
+            placeholder="Buscar por nome, código ou centro de custo..."
             aria-label="Buscar departamentos"
             className="w-full pl-9 pr-8 py-2.5 bg-slate-50/90 hover:bg-slate-100/60 focus:bg-white border border-slate-200/90 rounded-xl text-xs font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/10 transition-all shadow-2xs"
           />
@@ -86,18 +88,8 @@ export function DepartamentosToolbar({
           )}
         </div>
 
-        {/* Lado Direito: Exportar e Alternador Lista / Cards */}
+        {/* Lado Direito: Alternador Lista / Cards */}
         <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-          <button
-            type="button"
-            onClick={onExportCsv}
-            title="Exportar departamentos em CSV"
-            className="px-3.5 py-2.5 bg-slate-50/90 hover:bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-bold text-slate-700 hover:text-slate-900 transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-[0.98]"
-          >
-            <Download className="w-3.5 h-3.5 text-emerald-600" />
-            <span className="hidden sm:inline">Exportar CSV</span>
-          </button>
-
           <div
             className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80 shrink-0 shadow-2xs"
             role="group"
@@ -137,4 +129,3 @@ export function DepartamentosToolbar({
     </div>
   );
 }
-
