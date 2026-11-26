@@ -8,6 +8,8 @@ import type {
   DepartamentoUpdateModulosResponse,
   ModuloSistema,
   ModulosSyncResponse,
+  NovoColaboradorPayload,
+  PermissoesPorPaginaMap,
 } from '../types';
 
 export async function fetchDepartamentos(params?: {
@@ -41,6 +43,32 @@ export async function updateDepartamentoModulos(
   modulosSlugs: string[]
 ): Promise<DepartamentoUpdateModulosResponse> {
   return departamentosApi.salvarModulosDepartamento(departamentoId, modulosSlugs);
+}
+
+export async function criarColaboradorNoDepartamento(
+  payload: NovoColaboradorPayload
+) {
+  return departamentosApi.adicionarColaborador(payload);
+}
+
+export async function fetchPermissoesColaborador(colaboradorId: string) {
+  return departamentosApi.obterPermissoesColaborador(colaboradorId);
+}
+
+export async function updatePermissoesColaborador(
+  colaboradorId: string,
+  permissoes: PermissoesPorPaginaMap,
+  role?: string
+) {
+  return departamentosApi.salvarPermissoesColaborador(
+    colaboradorId,
+    permissoes,
+    role
+  );
+}
+
+export async function fetchMinhasPermissoes() {
+  return departamentosApi.obterMinhasPermissoes();
 }
 
 export function exportarDepartamentosCsv(items: Departamento[]): void {

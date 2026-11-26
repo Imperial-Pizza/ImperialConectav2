@@ -7,6 +7,7 @@ import type { EstoqueSubModule } from '../../types';
 
 interface EstoqueSidebarProps {
   active: EstoqueSubModule;
+  allowedSubModules?: EstoqueSubModule[];
   lowStockCount?: number;
   lowWeighedCount?: number;
   onChange: (subModule: EstoqueSubModule) => void;
@@ -26,7 +27,16 @@ const ITEMS: {
   { id: 'cmv', label: 'Cálculo de CMV Global', mobileLabel: 'CMV', icon: BarChart3, activeIconColor: 'text-red-400' },
 ];
 
-export function EstoqueSidebar({ active, lowStockCount = 0, lowWeighedCount = 0, onChange }: EstoqueSidebarProps) {
+export function EstoqueSidebar({
+  active,
+  allowedSubModules,
+  lowStockCount = 0,
+  lowWeighedCount = 0,
+  onChange,
+}: EstoqueSidebarProps) {
+  const visibleItems = allowedSubModules
+    ? ITEMS.filter((item) => allowedSubModules.includes(item.id))
+    : ITEMS;
   return (
     <>
       {/* =========================================================
@@ -37,7 +47,7 @@ export function EstoqueSidebar({ active, lowStockCount = 0, lowWeighedCount = 0,
         className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_25px_rgba(0,0,0,0.08)] px-2 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]"
       >
         <div className="grid grid-cols-5 items-center w-full max-w-md mx-auto gap-1">
-          {ITEMS.map(({ id, mobileLabel, icon: Icon }) => {
+          {visibleItems.map(({ id, mobileLabel, icon: Icon }) => {
             const isActive = active === id;
             const badgeCount =
               id === 'estoque'
@@ -97,7 +107,7 @@ export function EstoqueSidebar({ active, lowStockCount = 0, lowWeighedCount = 0,
             Módulos de Gestão
           </div>
 
-          {ITEMS.map(({ id, label, icon: Icon, activeIconColor }) => {
+          {visibleItems.map(({ id, label, icon: Icon, activeIconColor }) => {
             const isActive = active === id;
             const badgeCount =
               id === 'estoque'

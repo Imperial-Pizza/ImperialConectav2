@@ -4,26 +4,49 @@ import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import {
   Boxes,
+  Eye,
   Mail,
+  Pencil,
   Phone,
+  Plus,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
+  Trash2,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
-import { DepartamentoHeaderStats } from './DepartamentoHeaderStats';
-import type { DepartamentoDetalhe } from '../../types';
+import { getSubpaginasByModuloSlug } from '../../modules.manifest';
+import { usePermissaoPagina } from '../../hooks/usePermissaoPagina';
+import { AddColaboradorModal } from './AddColaboradorModal';
+import { EditColaboradorPermissoesModal } from './EditColaboradorPermissoesModal';
+import type {
+  DepartamentoColaborador,
+  DepartamentoDetalhe,
+  ModuloSistema,
+} from '../../types';
 
 interface ColaboradoresPanelProps {
   departamento: DepartamentoDetalhe;
-  onNavigateToModulos: () => void;
+  catalogoModulos?: ModuloSistema[];
+  onNavigateToModulos?: () => void;
+  onColaboradorAdded?: () => void;
 }
 
 export function ColaboradoresPanel({
   departamento,
+  catalogoModulos = [],
   onNavigateToModulos,
+  onColaboradorAdded,
 }: ColaboradoresPanelProps) {
   const [search, setSearch] = useState('');
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [editingPermissoesColab, setEditingPermissoesColab] =
+    useState<DepartamentoColaborador | null>(null);
+  const { can } = usePermissaoPagina('departamentos:colaboradores');
+  const canCreateColab = can('create', 'departamentos:colaboradores');
+  const canEditColab = can('edit', 'departamentos:colaboradores');
 
   const pessoas = departamento.pessoas || [];
 
@@ -46,9 +69,6 @@ export function ColaboradoresPanel({
       transition={{ duration: 0.25 }}
       className="space-y-6"
     >
-      {/* 4 Cards de KPI no topo (mesmo padrão do EstoqueStats) */}
-      <DepartamentoHeaderStats departamento={departamento} />
-
       {/* Toolbar do Setor (mesmo visual da EstoqueToolbar) */}
       <div className="bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-xs space-y-4 sm:space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -66,14 +86,16 @@ export function ColaboradoresPanel({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={onNavigateToModulos}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-xs font-bold transition-all cursor-pointer shrink-0"
-          >
-            <Boxes className="w-4 h-4" />
-            <span>Ver Módulos do Sistema ({departamento.modulos?.length ?? 0})</span>
-          </button>
+          {canCreateColab && (
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(true)}
+              className="flex-1 sm:flex-none px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-xs font-black transition-all shadow-md shadow-blue-600/25 flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <UserPlus className="w-4 h-4 shrink-0" />
+              <span>Adicionar Colaborador</span>
+            </button>
+          )}
         </div>
 
         <div className="border-t border-slate-100" />
@@ -165,10 +187,80 @@ export function ColaboradoresPanel({
                   <p className="text-xs text-slate-500 font-semibold truncate">
                     {pessoa.cargo || 'Colaborador'}
                   </p>
+
+                  {/* Telas / Páginas que o colaborador pode visualizar */}
+                  {((pessoa.modulos && pessoa.modulos.length > 0) ||
+                    (departamento.modulos && departamento.modulos.length > 0)) && (
+                    <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                      {(pessoa.modulos && pessoa.modulos.length > 0
+                        ? pessoa.modulos
+                        : departamento.modulos
+                      ).map((mod) => {
+                        const subpaginasCatalogo = getSubpaginasByModuloSlug(mod.slug);
+                        const permMap = pessoa.permissoes;
+                        const paginasLiberadas = permMap
+                          ? subpaginasCatalogo.filter((p) => permMap[p.slug]?.view).length
+                          : mod.paginas && mod.paginas.length > 0
+                          ? mod.paginas.length
+                          : subpaginasCatalogo.length;
+                        const totalPaginas = subpaginasCatalogo.length;
+
+                        const hasCreate = permMap
+                          ? subpaginasCatalogo.some((p) => permMap[p.slug]?.create)
+                          : pessoa.role === 'admin' || pessoa.role === 'coordenador';
+                        const hasEdit = permMap
+                          ? subpaginasCatalogo.some((p) => permMap[p.slug]?.edit)
+                          : pessoa.role === 'admin' || pessoa.role === 'coordenador';
+                        const hasDelete = permMap
+                          ? subpaginasCatalogo.some((p) => permMap[p.slug]?.delete)
+                          : pessoa.role === 'admin';
+
+                        return (
+                          <span
+                            key={mod.slug}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200/80"
+                            title={`Acesso liberado: ${mod.nome} (${paginasLiberadas}/${totalPaginas} páginas)`}
+                          >
+                            <Boxes className="w-3 h-3 text-red-500 shrink-0" />
+                            <span>{mod.nome}</span>
+                            {totalPaginas > 0 && (
+                              <span className="text-[9px] font-mono text-slate-500">
+                                ({paginasLiberadas}/{totalPaginas})
+                              </span>
+                            )}
+                            <span className="inline-flex items-center gap-0.5 pl-1 border-l border-slate-200">
+                              <Eye className="w-2.5 h-2.5 text-emerald-600" />
+                              {hasCreate && (
+                                <Plus className="w-2.5 h-2.5 text-blue-600" />
+                              )}
+                              {hasEdit && (
+                                <Pencil className="w-2.5 h-2.5 text-amber-600" />
+                              )}
+                              {hasDelete && (
+                                <Trash2 className="w-2.5 h-2.5 text-red-600" />
+                              )}
+                            </span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+              <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-600 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                {canEditColab && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingPermissoesColab(pessoa)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+                    title="Configurar páginas e ações (Ver, Adicionar, Editar, Excluir) deste colaborador"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>Permissões</span>
+                  </button>
+                )}
+
                 {pessoa.telefone && (
                   <span className="inline-flex items-center gap-1.5 font-mono bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
                     <Phone className="w-3.5 h-3.5 text-slate-400" />
@@ -190,6 +282,29 @@ export function ColaboradoresPanel({
           ))}
         </div>
       )}
+
+      {/* Modal Adicionar Colaborador */}
+      <AddColaboradorModal
+        open={isAddModalOpen}
+        departamento={departamento}
+        catalogoModulos={catalogoModulos}
+        onClose={() => setIsAddModalOpen(false)}
+        onSuccess={() => {
+          onColaboradorAdded?.();
+        }}
+      />
+
+      {/* Modal Editar Permissões por Página e Ação do Colaborador */}
+      <EditColaboradorPermissoesModal
+        open={Boolean(editingPermissoesColab)}
+        colaborador={editingPermissoesColab}
+        departamento={departamento}
+        catalogoModulos={catalogoModulos}
+        onClose={() => setEditingPermissoesColab(null)}
+        onSuccess={() => {
+          onColaboradorAdded?.();
+        }}
+      />
     </motion.div>
   );
 }

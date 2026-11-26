@@ -10,7 +10,6 @@ import {
   Save,
   Users,
 } from 'lucide-react';
-import { DepartamentoHeaderStats } from './DepartamentoHeaderStats';
 import type { DepartamentoDetalhe, ModuloSistema } from '../../types';
 
 interface ModulosPanelProps {
@@ -59,9 +58,6 @@ export function ModulosPanel({
       transition={{ duration: 0.25 }}
       className="space-y-6"
     >
-      {/* 4 Cards de KPI no topo */}
-      <DepartamentoHeaderStats departamento={departamento} />
-
       {/* Toolbar de Módulos do Sistema */}
       <div className="bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-xs space-y-4 sm:space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

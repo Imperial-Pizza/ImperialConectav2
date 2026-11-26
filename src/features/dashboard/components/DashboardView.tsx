@@ -13,12 +13,21 @@ import EventosSection from './eventos/EventosSection';
 import AvisosSection from './Avisos/AvisosSection';
 import Footer from './Footer/Footer';
 import { modules } from './Modules/mock';
+import { usePermissaoPagina } from '@/features/departamentos/hooks/usePermissaoPagina';
 
 export default function DashboardView() {
   const [activeModule, setActiveModule] = useState('hub');
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const router = useRouter();
+  const { can, canViewModulo } = usePermissaoPagina();
+
+  const visibleModules = modules.filter((mod) => {
+    if (!mod.available) return false;
+    if (mod.id === 'estoque') return canViewModulo('estoque');
+    if (mod.id === 'departamentos') return canViewModulo('departamentos');
+    return true;
+  });
 
   const handleSelectModule = (moduleId: string) => {
     const target = modules.find((module) => module.id === moduleId);
@@ -74,15 +83,18 @@ export default function DashboardView() {
       <main className="relative z-10 mx-auto w-full max-w-7xl flex-1 space-y-10 px-6 py-8">
         <WelcomeSection />
 
-        <BeneficiosSection />
+        {can('view', 'dashboard:beneficios') && <BeneficiosSection />}
 
-        <ModulesSection
-          onSelectModule={handleSelectModule}
-        />
+        {can('view', 'dashboard:atalhos') && (
+          <ModulesSection
+            modules={visibleModules}
+            onSelectModule={handleSelectModule}
+          />
+        )}
 
-        <EventosSection />
+        {can('view', 'dashboard:eventos') && <EventosSection />}
 
-        <AvisosSection />
+        {can('view', 'dashboard:avisos') && <AvisosSection />}
       </main>
 
       {/* Footer */}

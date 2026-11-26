@@ -8,6 +8,7 @@ interface DepartamentoDetalheSidebarProps {
   departamentoNome?: string;
   departamentoCodigo?: string;
   active: DepartamentoDetalheSubModule;
+  allowedSubModules?: DepartamentoDetalheSubModule[];
   colaboradoresCount: number;
   modulosCount: number;
   onChange: (subModule: DepartamentoDetalheSubModule) => void;
@@ -41,11 +42,15 @@ export function DepartamentoDetalheSidebar({
   departamentoNome,
   departamentoCodigo,
   active,
+  allowedSubModules,
   colaboradoresCount = 0,
   modulosCount = 0,
   onChange,
   onBackToList,
 }: DepartamentoDetalheSidebarProps) {
+  const visibleItems = allowedSubModules
+    ? ITEMS.filter((item) => allowedSubModules.includes(item.id))
+    : ITEMS;
   return (
     <>
       {/* =========================================================
@@ -67,7 +72,7 @@ export function DepartamentoDetalheSidebar({
             </span>
           </button>
 
-          {ITEMS.map(({ id, mobileLabel, icon: Icon }) => {
+          {visibleItems.map(({ id, mobileLabel, icon: Icon }) => {
             const isActive = active === id;
             const badgeCount = id === 'colaboradores' ? colaboradoresCount : modulosCount;
 
@@ -152,7 +157,7 @@ export function DepartamentoDetalheSidebar({
             Módulos de Gestão
           </div>
 
-          {ITEMS.map(({ id, label, icon: Icon, activeIconColor }) => {
+          {visibleItems.map(({ id, label, icon: Icon, activeIconColor }) => {
             const isActive = active === id;
             const badgeCount = id === 'colaboradores' ? colaboradoresCount : modulosCount;
 

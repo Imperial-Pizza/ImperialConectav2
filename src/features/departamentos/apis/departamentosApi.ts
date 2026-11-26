@@ -9,6 +9,8 @@ import type {
   ModuloManifestItem,
   ModulosListResponse,
   ModulosSyncResponse,
+  NovoColaboradorPayload,
+  PermissoesPorPaginaMap,
 } from '../types';
 
 const AUTH_API_URL = process.env.NEXT_PUBLIC_AUTH_API_URL || 'http://localhost:8020/api';
@@ -152,6 +154,93 @@ export const departamentosApi = {
     return handleResponse<DepartamentoUpdateModulosResponse>(
       response,
       'Erro ao atualizar os módulos vinculados ao departamento.'
+    );
+  },
+
+  /** POST /api/colaboradores — cadastra novo colaborador vinculado ao departamento */
+  adicionarColaborador: async (
+    payload: NovoColaboradorPayload
+  ): Promise<{ success: boolean; message: string; data?: unknown }> => {
+    const response = await fetch(`${AUTH_API_URL}/colaboradores`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(payload),
+    });
+
+    return handleResponse(
+      response,
+      'Erro ao cadastrar novo colaborador no departamento.'
+    );
+  },
+
+  /** GET /api/colaboradores/{id}/permissoes — obtém matriz de permissões por página e ação do colaborador */
+  obterPermissoesColaborador: async (
+    colaboradorId: string
+  ): Promise<{
+    success: boolean;
+    colaboradorId: string;
+    role: string;
+    permissoes: PermissoesPorPaginaMap;
+  }> => {
+    const response = await fetch(
+      `${AUTH_API_URL}/colaboradores/${encodeURIComponent(colaboradorId)}/permissoes`,
+      {
+        method: 'GET',
+        headers: getHeaders(),
+      }
+    );
+
+    return handleResponse(
+      response,
+      'Erro ao carregar as permissões do colaborador.'
+    );
+  },
+
+  /** PUT /api/colaboradores/{id}/permissoes — salva matriz de permissões por página e ação do colaborador */
+  salvarPermissoesColaborador: async (
+    colaboradorId: string,
+    permissoes: PermissoesPorPaginaMap,
+    role?: string
+  ): Promise<{
+    success: boolean;
+    message: string;
+    colaboradorId: string;
+    role: string;
+    permissoes: PermissoesPorPaginaMap;
+  }> => {
+    const response = await fetch(
+      `${AUTH_API_URL}/colaboradores/${encodeURIComponent(colaboradorId)}/permissoes`,
+      {
+        method: 'PUT',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          permissoes,
+          ...(role ? { role } : {}),
+        }),
+      }
+    );
+
+    return handleResponse(
+      response,
+      'Erro ao salvar as permissões do colaborador.'
+    );
+  },
+
+  /** GET /api/auth/me/permissoes — obtém matriz de permissões por página e ação do usuário logado */
+  obterMinhasPermissoes: async (): Promise<{
+    success: boolean;
+    userId: number;
+    role: string;
+    permissoes: PermissoesPorPaginaMap;
+  }> => {
+    const response = await fetch(`${AUTH_API_URL}/auth/me/permissoes`, {
+      method: 'GET',
+      headers: getHeaders(),
+    });
+
+    return handleResponse(
+      response,
+      'Erro ao obter permissões do usuário autenticado.'
     );
   },
 };
