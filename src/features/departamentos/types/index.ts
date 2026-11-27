@@ -96,6 +96,7 @@ export interface DepartamentoColaborador {
   active: boolean;
   modulos?: ModuloSistema[];
   permissoes?: PermissoesPorPaginaMap;
+  dadosBancarios?: DadosBancariosColaboradorPayload | null;
   createdAt: string;
 }
 

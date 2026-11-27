@@ -3,16 +3,25 @@
 import { useState, useEffect, useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  Boxes,
+  Briefcase,
+  Building2,
+  Calendar,
+  CreditCard,
+  Landmark,
   Loader2,
+  Mail,
+  Phone,
+  QrCode,
   Save,
   ShieldCheck,
   SlidersHorizontal,
+  User,
   X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 import { Portal } from '@/components/ui/Portal';
-import { CustomSelect } from '@/components/ui/CustomSelect';
 import {
   SYSTEM_MODULES_MANIFEST,
   buildDefaultPermissoesForRole,
@@ -33,25 +42,23 @@ interface EditColaboradorPermissoesModalProps {
   colaborador: DepartamentoColaborador | null;
   departamento: DepartamentoDetalhe;
   catalogoModulos?: ModuloSistema[];
+  canEditPermissoes?: boolean;
   onClose: () => void;
   onSuccess: () => void;
 }
 
-const ROLE_OPTIONS = [
-  { value: 'operador', label: 'Operador (Somente Visualização)' },
-  { value: 'coordenador', label: 'Coordenador (Ver + Adicionar + Editar)' },
-  { value: 'admin', label: 'Administrador (Acesso Total)' },
-];
+type DetailTab = 'dados' | 'permissoes';
 
 export function EditColaboradorPermissoesModal({
   open,
   colaborador,
   departamento,
   catalogoModulos = [],
+  canEditPermissoes = true,
   onClose,
   onSuccess,
 }: EditColaboradorPermissoesModalProps) {
-  const [role, setRole] = useState('operador');
+  const [activeTab, setActiveTab] = useState<DetailTab>('dados');
   const [permissoes, setPermissoes] = useState<PermissoesPorPaginaMap>({});
   const [isSaving, setIsSaving] = useState(false);
 
@@ -103,8 +110,8 @@ export function EditColaboradorPermissoesModal({
 
   useEffect(() => {
     if (open && colaborador) {
+      setActiveTab('dados');
       const initialRole = colaborador.role || 'operador';
-      setRole(initialRole);
 
       if (
         colaborador.permissoes &&
@@ -125,30 +132,17 @@ export function EditColaboradorPermissoesModal({
 
   if (!colaborador) return null;
 
-  const handleRoleChange = (newRole: string) => {
-    setRole(newRole);
-    setPermissoes(
-      buildDefaultPermissoesForRole(
-        newRole,
-        todasPaginasDoDepartamento,
-        departamento.codigo
-      )
-    );
-  };
-
   const handleRestoreDefaults = () => {
     setPermissoes(
       buildDefaultPermissoesForRole(
-        role,
+        colaborador.role || 'operador',
         todasPaginasDoDepartamento,
         departamento.codigo
       )
     );
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-
+  const handleSave = async () => {
     const hasAtLeastOneView = todasPaginasDoDepartamento.some(
       (p) => permissoes[p.slug]?.view
     );
@@ -161,7 +155,11 @@ export function EditColaboradorPermissoesModal({
 
     setIsSaving(true);
     try {
-      await updatePermissoesColaborador(colaborador.id, permissoes, role);
+      await updatePermissoesColaborador(
+        colaborador.id,
+        permissoes,
+        colaborador.role
+      );
       toast.success(
         `Permissões de "${colaborador.nome}" atualizadas com sucesso!`
       );
@@ -177,6 +175,12 @@ export function EditColaboradorPermissoesModal({
       setIsSaving(false);
     }
   };
+
+  const totalPaginasLiberadas = todasPaginasDoDepartamento.filter(
+    (p) => permissoes[p.slug]?.view
+  ).length;
+
+  const bank = colaborador.dadosBancarios;
 
   return (
     <Portal>
@@ -199,67 +203,297 @@ export function EditColaboradorPermissoesModal({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 12 }}
               transition={{ duration: 0.2, ease: 'easeOut' }}
-              className="relative w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-slate-100 flex flex-col max-h-[92vh] overflow-hidden z-10"
+              className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-100 flex flex-col max-h-[90vh] overflow-hidden z-10"
             >
-              {/* Header */}
-              <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-red-600 text-white font-black text-xs flex items-center justify-center shrink-0 shadow-xs">
-                    {colaborador.avatar ||
-                      colaborador.nome.charAt(0).toUpperCase()}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-base font-black text-slate-900 tracking-tight leading-tight">
-                        Permissões de {colaborador.nome}
-                      </h2>
-                      <span className="px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                        {departamento.codigo}
-                      </span>
+              {/* Header com Identificação do Colaborador + Abas */}
+              <div className="px-6 pt-5 pb-4 border-b border-slate-100 space-y-4 bg-white">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-12 h-12 rounded-2xl bg-red-600 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-sm shadow-red-600/20">
+                      {colaborador.avatar ||
+                        colaborador.nome.charAt(0).toUpperCase()}
                     </div>
-                    <p className="text-xs text-slate-500 font-medium mt-0.5">
-                      {colaborador.cargo || 'Colaborador'} • {colaborador.email}
-                    </p>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h2 className="text-base font-black text-slate-900 tracking-tight leading-tight truncate">
+                          {colaborador.nome}
+                        </h2>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            colaborador.active
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-slate-200 text-slate-600'
+                          }`}
+                        >
+                          {colaborador.active ? 'Ativo' : 'Inativo'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 font-semibold mt-0.5 truncate">
+                        {colaborador.cargo || 'Colaborador'} •{' '}
+                        {departamento.nome} ({departamento.codigo})
+                      </p>
+                    </div>
                   </div>
-                </div>
 
-                <button
-                  type="button"
-                  onClick={onClose}
-                  disabled={isSaving}
-                  className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Body */}
-              <form
-                onSubmit={handleSave}
-                className="flex-1 overflow-y-auto p-6 space-y-4"
-              >
-                {/* Checklist de Páginas + Ações */}
-                <PermissoesChecklistEditor
-                  departamentoNome={departamento.nome}
-                  departamentoCodigo={departamento.codigo}
-                  modulosDoDepartamento={modulosDoDepartamento}
-                  permissoes={permissoes}
-                  onChange={setPermissoes}
-                  onRestoreDefaults={handleRestoreDefaults}
-                />
-
-                {/* Footer */}
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
                   <button
                     type="button"
                     onClick={onClose}
                     disabled={isSaving}
-                    className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                    className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
                   >
-                    Cancelar
+                    <X className="w-4 h-4" />
                   </button>
+                </div>
+
+                {/* Abas de Detalhes: Dados & Conta vs Telas & Permissões */}
+                <div className="grid grid-cols-2 gap-2">
                   <button
-                    type="submit"
+                    type="button"
+                    onClick={() => setActiveTab('dados')}
+                    className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl text-xs font-black border transition-all cursor-pointer ${
+                      activeTab === 'dados'
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                        : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200/80'
+                    }`}
+                  >
+                    <User className="w-3.5 h-3.5" />
+                    <span>Dados do Colaborador</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('permissoes')}
+                    className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl text-xs font-black border transition-all cursor-pointer ${
+                      activeTab === 'permissoes'
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                        : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200/80'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>Telas & Permissões</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono ${
+                        activeTab === 'permissoes'
+                          ? 'bg-white/20 text-white'
+                          : 'bg-white text-slate-700 border border-slate-200'
+                      }`}
+                    >
+                      {totalPaginasLiberadas}/{todasPaginasDoDepartamento.length}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Corpo do Modal */}
+              <div className="flex-1 overflow-y-auto p-6">
+                <AnimatePresence mode="wait">
+                  {activeTab === 'dados' ? (
+                    <motion.div
+                      key="tab-dados"
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.15 }}
+                      className="space-y-4"
+                    >
+                      {/* Informações Pessoais e Contato */}
+                      <div className="rounded-2xl border border-slate-200/90 bg-slate-50/60 p-4 space-y-3">
+                        <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                          <User className="w-3.5 h-3.5 text-red-600" />
+                          <span>Informações & Contato</span>
+                        </h3>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                            <p className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                              <Briefcase className="w-3 h-3" />
+                              Cargo / Função
+                            </p>
+                            <p className="text-xs font-black text-slate-900 mt-1">
+                              {colaborador.cargo || 'Colaborador'}
+                            </p>
+                          </div>
+
+                          <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                            <p className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                              <Building2 className="w-3 h-3" />
+                              Departamento
+                            </p>
+                            <p className="text-xs font-black text-slate-900 mt-1">
+                              {departamento.nome} ({departamento.codigo})
+                            </p>
+                          </div>
+
+                          <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                            <p className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                              <Mail className="w-3 h-3" />
+                              E-mail Corporativo
+                            </p>
+                            {colaborador.email ? (
+                              <a
+                                href={`mailto:${colaborador.email}`}
+                                className="text-xs font-bold text-blue-600 hover:underline mt-1 block truncate"
+                              >
+                                {colaborador.email}
+                              </a>
+                            ) : (
+                              <p className="text-xs text-slate-400 mt-1">
+                                Não informado
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                            <p className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                              <Phone className="w-3 h-3" />
+                              Telefone / WhatsApp
+                            </p>
+                            <p className="text-xs font-mono font-bold text-slate-900 mt-1">
+                              {colaborador.telefone || 'Não informado'}
+                            </p>
+                          </div>
+
+                          <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                            <p className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                              <ShieldCheck className="w-3 h-3" />
+                              Nível de Conta
+                            </p>
+                            <p className="text-xs font-black text-slate-900 uppercase mt-1">
+                              {colaborador.role || 'Operador'}
+                            </p>
+                          </div>
+
+                          <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                            <p className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                              <Calendar className="w-3 h-3" />
+                              Cadastrado em
+                            </p>
+                            <p className="text-xs font-mono font-bold text-slate-900 mt-1">
+                              {colaborador.createdAt
+                                ? new Date(
+                                    colaborador.createdAt
+                                  ).toLocaleDateString('pt-BR')
+                                : '—'}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Dados Bancários e PIX */}
+                      <div className="rounded-2xl border border-slate-200/90 bg-slate-50/60 p-4 space-y-3">
+                        <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                          <Landmark className="w-3.5 h-3.5 text-blue-600" />
+                          <span>Dados Bancários & PIX</span>
+                        </h3>
+
+                        {bank && (bank.banco_nome || bank.chave_pix || bank.conta) ? (
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                              <p className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                                <Landmark className="w-3 h-3" />
+                                Instituição
+                              </p>
+                              <p className="text-xs font-black text-slate-900 mt-1">
+                                {bank.banco_codigo
+                                  ? `${bank.banco_codigo} — ${bank.banco_nome}`
+                                  : bank.banco_nome || '—'}
+                              </p>
+                            </div>
+
+                            <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                              <p className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                                <CreditCard className="w-3 h-3" />
+                                Agência / Conta ({bank.tipo_conta || 'corrente'})
+                              </p>
+                              <p className="text-xs font-mono font-bold text-slate-900 mt-1">
+                                Ag: {bank.agencia || '—'} • CC:{' '}
+                                {bank.conta || '—'}
+                                {bank.digito_conta
+                                  ? `-${bank.digito_conta}`
+                                  : ''}
+                              </p>
+                            </div>
+
+                            <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                              <p className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                                <QrCode className="w-3 h-3 text-emerald-600" />
+                                Chave PIX ({bank.tipo_chave_pix || 'principal'})
+                              </p>
+                              <p className="text-xs font-mono font-bold text-emerald-700 mt-1 truncate">
+                                {bank.chave_pix || 'Não cadastrada'}
+                              </p>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="p-4 rounded-xl bg-white border border-dashed border-slate-200 text-center">
+                            <p className="text-xs font-semibold text-slate-400">
+                              Nenhum dado bancário ou chave PIX cadastrado para este colaborador.
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Resumo Rápido de Módulos Liberados */}
+                      <div className="rounded-2xl border border-slate-200/90 bg-slate-50/60 p-4 flex items-center justify-between gap-3 flex-wrap">
+                        <div className="flex items-center gap-2.5">
+                          <Boxes className="w-4 h-4 text-red-600 shrink-0" />
+                          <div>
+                            <p className="text-xs font-black text-slate-900">
+                              {totalPaginasLiberadas} de{' '}
+                              {todasPaginasDoDepartamento.length} páginas do
+                              setor liberadas
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              Consulte ou edite as permissões detalhadas na aba ao lado
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('permissoes')}
+                          className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          Ver Telas & Permissões →
+                        </button>
+                      </div>
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="tab-permissoes"
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.15 }}
+                    >
+                      <PermissoesChecklistEditor
+                        departamentoNome={departamento.nome}
+                        departamentoCodigo={departamento.codigo}
+                        modulosDoDepartamento={modulosDoDepartamento}
+                        permissoes={permissoes}
+                        onChange={canEditPermissoes ? setPermissoes : () => {}}
+                        onRestoreDefaults={handleRestoreDefaults}
+                      />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* Footer */}
+              <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/60 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  disabled={isSaving}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                >
+                  Fechar
+                </button>
+
+                {activeTab === 'permissoes' && canEditPermissoes && (
+                  <button
+                    type="button"
+                    onClick={handleSave}
                     disabled={isSaving}
                     className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white text-xs font-black transition-all shadow-md flex items-center gap-2 cursor-pointer disabled:opacity-60"
                   >
@@ -275,8 +509,8 @@ export function EditColaboradorPermissoesModal({
                       </>
                     )}
                   </button>
-                </div>
-              </form>
+                )}
+              </div>
             </motion.div>
           </div>
         )}

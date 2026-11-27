@@ -75,7 +75,7 @@ export function ColaboradoresPanel({
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
               <h1 className="text-lg sm:text-2xl font-black text-slate-900 tracking-tight leading-tight">
-                {departamento.nome} — Colaboradores
+                Colaboradores
               </h1>
               <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
                 {departamento.codigo}
@@ -153,7 +153,8 @@ export function ColaboradoresPanel({
           {filteredPessoas.map((pessoa) => (
             <div
               key={pessoa.id}
-              className="bg-white border border-slate-200/90 rounded-3xl p-4 sm:p-5 shadow-xs hover:border-slate-300 hover:shadow-md transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              onClick={() => setEditingPermissoesColab(pessoa)}
+              className="group bg-white border border-slate-200/90 rounded-3xl p-4 sm:p-5 shadow-xs hover:border-slate-300 hover:shadow-md transition-all flex items-center justify-between gap-4 cursor-pointer"
             >
               <div className="flex items-center gap-4 min-w-0">
                 <div className="w-12 h-12 rounded-2xl bg-red-600 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-sm shadow-red-600/20">
@@ -162,7 +163,7 @@ export function ColaboradoresPanel({
 
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-sm sm:text-base font-black text-slate-900 truncate">
+                    <h3 className="text-sm sm:text-base font-black text-slate-900 group-hover:text-red-600 transition-colors truncate">
                       {pessoa.nome}
                     </h3>
 
@@ -175,109 +176,26 @@ export function ColaboradoresPanel({
                     >
                       {pessoa.active ? 'Ativo' : 'Inativo'}
                     </span>
-
-                    {pessoa.hasUser && (
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
-                        <ShieldCheck className="w-3 h-3" />
-                        {pessoa.role}
-                      </span>
-                    )}
                   </div>
 
                   <p className="text-xs text-slate-500 font-semibold truncate">
                     {pessoa.cargo || 'Colaborador'}
                   </p>
-
-                  {/* Telas / Páginas que o colaborador pode visualizar */}
-                  {((pessoa.modulos && pessoa.modulos.length > 0) ||
-                    (departamento.modulos && departamento.modulos.length > 0)) && (
-                    <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                      {(pessoa.modulos && pessoa.modulos.length > 0
-                        ? pessoa.modulos
-                        : departamento.modulos
-                      ).map((mod) => {
-                        const subpaginasCatalogo = getSubpaginasByModuloSlug(mod.slug);
-                        const permMap = pessoa.permissoes;
-                        const paginasLiberadas = permMap
-                          ? subpaginasCatalogo.filter((p) => permMap[p.slug]?.view).length
-                          : mod.paginas && mod.paginas.length > 0
-                          ? mod.paginas.length
-                          : subpaginasCatalogo.length;
-                        const totalPaginas = subpaginasCatalogo.length;
-
-                        const hasCreate = permMap
-                          ? subpaginasCatalogo.some((p) => permMap[p.slug]?.create)
-                          : pessoa.role === 'admin' || pessoa.role === 'coordenador';
-                        const hasEdit = permMap
-                          ? subpaginasCatalogo.some((p) => permMap[p.slug]?.edit)
-                          : pessoa.role === 'admin' || pessoa.role === 'coordenador';
-                        const hasDelete = permMap
-                          ? subpaginasCatalogo.some((p) => permMap[p.slug]?.delete)
-                          : pessoa.role === 'admin';
-
-                        return (
-                          <span
-                            key={mod.slug}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200/80"
-                            title={`Acesso liberado: ${mod.nome} (${paginasLiberadas}/${totalPaginas} páginas)`}
-                          >
-                            <Boxes className="w-3 h-3 text-red-500 shrink-0" />
-                            <span>{mod.nome}</span>
-                            {totalPaginas > 0 && (
-                              <span className="text-[9px] font-mono text-slate-500">
-                                ({paginasLiberadas}/{totalPaginas})
-                              </span>
-                            )}
-                            <span className="inline-flex items-center gap-0.5 pl-1 border-l border-slate-200">
-                              <Eye className="w-2.5 h-2.5 text-emerald-600" />
-                              {hasCreate && (
-                                <Plus className="w-2.5 h-2.5 text-blue-600" />
-                              )}
-                              {hasEdit && (
-                                <Pencil className="w-2.5 h-2.5 text-amber-600" />
-                              )}
-                              {hasDelete && (
-                                <Trash2 className="w-2.5 h-2.5 text-red-600" />
-                              )}
-                            </span>
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-600 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                {canEditColab && (
-                  <button
-                    type="button"
-                    onClick={() => setEditingPermissoesColab(pessoa)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer shadow-2xs"
-                    title="Configurar páginas e ações (Ver, Adicionar, Editar, Excluir) deste colaborador"
-                  >
-                    <SlidersHorizontal className="w-3.5 h-3.5" />
-                    <span>Permissões</span>
-                  </button>
-                )}
-
-                {pessoa.telefone && (
-                  <span className="inline-flex items-center gap-1.5 font-mono bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
-                    <Phone className="w-3.5 h-3.5 text-slate-400" />
-                    {pessoa.telefone}
-                  </span>
-                )}
-                {pessoa.email && (
-                  <a
-                    href={`mailto:${pessoa.email}`}
-                    className="inline-flex items-center gap-1.5 text-blue-600 hover:underline font-semibold bg-blue-50/60 px-3 py-1.5 rounded-xl border border-blue-200/60 max-w-[240px]"
-                    title={pessoa.email}
-                  >
-                    <Mail className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{pessoa.email}</span>
-                  </a>
-                )}
-              </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setEditingPermissoesColab(pessoa);
+                }}
+                title={`Ver todos os detalhes de ${pessoa.nome}`}
+                aria-label={`Ver detalhes de ${pessoa.nome}`}
+                className="w-10 h-10 rounded-2xl bg-red-600 hover:bg-red-700 active:scale-95 text-white flex items-center justify-center shrink-0 shadow-sm shadow-red-600/20 transition-all cursor-pointer"
+              >
+                <Eye className="w-4 h-4" />
+              </button>
             </div>
           ))}
         </div>
@@ -294,12 +212,13 @@ export function ColaboradoresPanel({
         }}
       />
 
-      {/* Modal Editar Permissões por Página e Ação do Colaborador */}
+      {/* Modal de Detalhes e Permissões do Colaborador */}
       <EditColaboradorPermissoesModal
         open={Boolean(editingPermissoesColab)}
         colaborador={editingPermissoesColab}
         departamento={departamento}
         catalogoModulos={catalogoModulos}
+        canEditPermissoes={canEditColab}
         onClose={() => setEditingPermissoesColab(null)}
         onSuccess={() => {
           onColaboradorAdded?.();

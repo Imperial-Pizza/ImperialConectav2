@@ -17,9 +17,12 @@ let cachedToken: string | null = null;
 let cachedMatrix: PermissoesPorPaginaMap | null = null;
 let cachedRole: string | null = null;
 
+// Matriz determinística usada no 1º render (SSR + Hydration) para evitar Hydration Mismatch no Next.js
+const SSR_SAFE_INITIAL_MATRIX: PermissoesPorPaginaMap =
+  buildDefaultPermissoesForRole('admin', getAllSubpaginas(), 'ADM-01');
+
 /**
- * Decodifica sincronamente o claim `perms` do JWT atual (se existir) para
- * evitar qualquer flash de telas não autorizadas no primeiro carregamento.
+ * Decodifica o claim `perms` do JWT atual (se existir).
  */
 function decodeMatrixFromJwt(token: string | null): {
   matrix: PermissoesPorPaginaMap | null;
@@ -91,39 +94,34 @@ export function clearPermissoesCache(): void {
  * página (`paginaSlug`), módulo (`moduloSlug`) e ação (`view` | `create` | `edit` | `delete` | extra).
  */
 export function usePermissaoPagina(paginaSlug?: string) {
-  const currentToken = typeof window !== 'undefined' ? getToken() : null;
-
-  // Se o token mudou (novo login / outro usuário), invalida o cache imediatamente
-  if (currentToken !== cachedToken) {
-    const decoded = decodeMatrixFromJwt(currentToken);
-    cachedToken = currentToken;
-    cachedMatrix = decoded.matrix;
-    cachedRole = decoded.role;
-  }
-
-  const [permissoes, setPermissoes] = useState<PermissoesPorPaginaMap>(() => {
-    if (cachedMatrix) return cachedMatrix;
-    const decoded = decodeMatrixFromJwt(currentToken);
-    if (decoded.matrix) return decoded.matrix;
-    return buildDefaultPermissoesForRole(
-      decoded.role || 'operador',
-      getAllSubpaginas()
-    );
-  });
-
-  const [role, setRole] = useState<string>(() => {
-    if (cachedRole) return cachedRole;
-    const decoded = decodeMatrixFromJwt(currentToken);
-    return decoded.role || 'operador';
-  });
-
-  const [isLoading, setIsLoading] = useState<boolean>(!cachedMatrix);
+  // Inicializa de forma idêntica no Server e no Client durante a hidratação
+  const [permissoes, setPermissoes] = useState<PermissoesPorPaginaMap>(
+    SSR_SAFE_INITIAL_MATRIX
+  );
+  const [role, setRole] = useState<string>('operador');
+  const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const reloadPermissoes = useCallback(async () => {
     const tokenNow = getToken();
     if (!tokenNow) {
+      clearPermissoesCache();
       setIsLoading(false);
       return;
+    }
+
+    // Se o token mudou ou já temos cache válido, aplica imediatamente no cliente pós-hidratação
+    if (tokenNow !== cachedToken) {
+      const decoded = decodeMatrixFromJwt(tokenNow);
+      cachedToken = tokenNow;
+      cachedMatrix = decoded.matrix;
+      cachedRole = decoded.role;
+    }
+
+    if (cachedMatrix) {
+      setPermissoes(cachedMatrix);
+    }
+    if (cachedRole) {
+      setRole(cachedRole);
     }
 
     try {
@@ -145,11 +143,10 @@ export function usePermissaoPagina(paginaSlug?: string) {
 
   useEffect(() => {
     reloadPermissoes();
-  }, [currentToken, reloadPermissoes]);
+  }, [reloadPermissoes]);
 
   /**
    * Verifica se o usuário tem permissão para `acao` na página `targetPaginaSlug` (ou `paginaSlug` padrão do hook).
-   * Respeita estritamente a matriz `permissoes` configurada para o colaborador.
    */
   const can = useCallback(
     (

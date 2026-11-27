@@ -64,7 +64,7 @@ export function ModulosPanel({
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
               <h1 className="text-lg sm:text-2xl font-black text-slate-900 tracking-tight leading-tight">
-                {departamento.nome} — Módulos do Sistema
+                Módulos do Sistema
               </h1>
               <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
                 {departamento.codigo}
