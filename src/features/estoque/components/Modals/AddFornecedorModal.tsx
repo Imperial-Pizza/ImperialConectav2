@@ -33,6 +33,17 @@ interface FornecedorModalProps {
 const inputClass =
   'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/10 bg-slate-50/70 hover:bg-slate-50 focus:bg-white text-slate-800 font-medium transition-all';
 
+function formatTelefoneInput(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 11);
+  if (digits.length === 0) return '';
+  if (digits.length <= 2) return `(${digits}`;
+  if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  if (digits.length <= 10) {
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  }
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7, 11)}`;
+}
+
 export function AddFornecedorModal({
   open,
   initialData,
@@ -315,9 +326,11 @@ export function AddFornecedorModal({
                   </label>
                   <input
                     id="fornecedor-telefone"
-                    type="text"
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={15}
                     value={form.telefone}
-                    onChange={(e) => update('telefone', e.target.value)}
+                    onChange={(e) => update('telefone', formatTelefoneInput(e.target.value))}
                     placeholder="(11) 99999-9999"
                     className={`${inputClass} font-mono`}
                   />

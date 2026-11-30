@@ -118,6 +118,17 @@ function formatCpfInput(value: string): string {
   return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
 }
 
+function formatTelefoneInput(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 11);
+  if (digits.length === 0) return '';
+  if (digits.length <= 2) return `(${digits}`;
+  if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  if (digits.length <= 10) {
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  }
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7, 11)}`;
+}
+
 export function AddColaboradorModal({
   open,
   departamento,
@@ -132,8 +143,12 @@ export function AddColaboradorModal({
   const [cargo, setCargo] = useState('');
   const [email, setEmail] = useState('');
   const [telefone, setTelefone] = useState('');
-  const [password, setPassword] = useState('Imperial@123');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  const hasLoginCredentials =
+    email.trim() !== '' || password.trim() !== '';
+  const totalSteps = hasLoginCredentials ? 3 : 2;
 
   // Etapa 2: Dados Bancários & PIX
   const [bancoNome, setBancoNome] = useState('');
@@ -244,7 +259,7 @@ export function AddColaboradorModal({
     setCargo('');
     setEmail('');
     setTelefone('');
-    setPassword('Imperial@123');
+    setPassword('');
     setShowPassword(false);
     setBancoNome('');
     setBancoCodigo('');
@@ -274,18 +289,38 @@ export function AddColaboradorModal({
   const validateStep1 = (): boolean => {
     const cleanNome = nome.trim();
     const cleanEmail = email.trim().toLowerCase();
+    const cleanPassword = password.trim();
+    const cleanTelefoneDigits = telefone.replace(/\D/g, '');
 
     if (!cleanNome || cleanNome.length < 2) {
       toast.error('Informe o nome completo do colaborador (mínimo 2 caracteres).');
       return false;
     }
-    if (!cleanEmail || !cleanEmail.includes('@')) {
-      toast.error('Informe um e-mail corporativo válido.');
+    if (
+      cleanTelefoneDigits !== '' &&
+      (cleanTelefoneDigits.length < 10 ||
+        cleanTelefoneDigits.length > 11 ||
+        /^(\d)\1+$/.test(cleanTelefoneDigits) ||
+        Number(cleanTelefoneDigits.slice(0, 2)) < 11)
+    ) {
+      toast.error('Informe um número de telefone/WhatsApp válido com DDD.');
       return false;
     }
-    if (!password || password.length < 6) {
-      toast.error('A senha inicial deve ter pelo menos 6 caracteres.');
-      return false;
+
+    // Se preencheu e-mail ou senha, valida ambos; se deixou ambos em branco, cadastra sem login
+    if (cleanEmail !== '' || cleanPassword !== '') {
+      if (!cleanEmail || !cleanEmail.includes('@')) {
+        toast.error(
+          'Informe um e-mail corporativo válido ou limpe a senha para cadastrar sem login.'
+        );
+        return false;
+      }
+      if (!password || password.length < 6) {
+        toast.error(
+          'A senha inicial deve ter pelo menos 6 caracteres (ou deixe e-mail e senha em branco para cadastrar sem login).'
+        );
+        return false;
+      }
     }
     return true;
   };
@@ -308,11 +343,18 @@ export function AddColaboradorModal({
       setStep(2);
     } else if (step === 2) {
       if (!validateStep2()) return;
+      if (!hasLoginCredentials) {
+        void handleSubmit();
+        return;
+      }
       setStep(3);
     }
   };
 
   const handleGoToStep = (target: WizardStep) => {
+    if (target === 3 && !hasLoginCredentials) {
+      return;
+    }
     if (target < step) {
       setStep(target);
       return;
@@ -322,7 +364,12 @@ export function AddColaboradorModal({
         setTitularNome(nome.trim());
       }
       setStep(2);
-    } else if (target === 3 && validateStep1() && validateStep2()) {
+    } else if (
+      target === 3 &&
+      hasLoginCredentials &&
+      validateStep1() &&
+      validateStep2()
+    ) {
       setStep(3);
     }
   };
@@ -352,7 +399,7 @@ export function AddColaboradorModal({
   const handleSubmit = async () => {
     if (!validateStep1() || !validateStep2()) return;
 
-    if (paginasVisiveisSlugs.length === 0) {
+    if (hasLoginCredentials && paginasVisiveisSlugs.length === 0) {
       toast.error(
         'Selecione pelo menos 1 página com permissão de Visualizar para o colaborador.'
       );
@@ -376,15 +423,19 @@ export function AddColaboradorModal({
       await criarColaboradorNoDepartamento({
         nome: cleanNome,
         cargo: cleanCargo || 'Colaborador',
-        email: cleanEmail,
+        ...(hasLoginCredentials
+          ? {
+              email: cleanEmail,
+              password,
+              role: 'operador',
+              modulos: modulosAtivosDerivados,
+              paginas: paginasVisiveisSlugs,
+              permissoes,
+            }
+          : {}),
         telefone: cleanTelefone,
         ...(cleanCpf.length === 11 ? { cpf: cleanCpf } : {}),
-        password,
-        role: 'operador',
         departamento_id: departamento.id,
-        modulos: modulosAtivosDerivados,
-        paginas: paginasVisiveisSlugs,
-        permissoes,
         ...(hasBankInfo
           ? {
               dados_bancarios: {
@@ -458,7 +509,7 @@ export function AddColaboradorModal({
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 font-medium mt-0.5">
-                        Etapa {step} de 3 — {STEPS[step - 1].subtitle}
+                        Etapa {step} de {totalSteps} — {STEPS[step - 1].subtitle}
                       </p>
                     </div>
                   </div>
@@ -476,25 +527,31 @@ export function AddColaboradorModal({
                 {/* Stepper Visual de 3 Etapas */}
                 <div className="grid grid-cols-3 gap-2">
                   {STEPS.map((s) => {
+                    const isSkippedStep3 = s.id === 3 && !hasLoginCredentials;
                     const isCurrent = step === s.id;
-                    const isCompleted = step > s.id;
+                    const isCompleted = !isSkippedStep3 && step > s.id;
 
                     return (
                       <button
                         key={s.id}
                         type="button"
+                        disabled={isSkippedStep3}
                         onClick={() => handleGoToStep(s.id)}
-                        className={`flex items-center gap-2.5 p-2.5 rounded-2xl border text-left transition-all cursor-pointer ${
-                          isCurrent
-                            ? 'bg-blue-50/70 border-blue-600 text-blue-950 shadow-2xs'
+                        className={`flex items-center gap-2.5 p-2.5 rounded-2xl border text-left transition-all ${
+                          isSkippedStep3
+                            ? 'bg-slate-50/50 border-dashed border-slate-200 text-slate-300 cursor-not-allowed opacity-70'
+                            : isCurrent
+                            ? 'bg-blue-50/70 border-blue-600 text-blue-950 shadow-2xs cursor-pointer'
                             : isCompleted
-                            ? 'bg-emerald-50/50 border-emerald-200 text-emerald-900 hover:bg-emerald-50'
-                            : 'bg-slate-50 border-slate-200/80 text-slate-400 hover:bg-slate-100/70'
+                            ? 'bg-emerald-50/50 border-emerald-200 text-emerald-900 hover:bg-emerald-50 cursor-pointer'
+                            : 'bg-slate-50 border-slate-200/80 text-slate-400 hover:bg-slate-100/70 cursor-pointer'
                         }`}
                       >
                         <div
                           className={`w-6 h-6 rounded-xl text-[11px] font-black flex items-center justify-center shrink-0 transition-colors ${
-                            isCurrent
+                            isSkippedStep3
+                              ? 'bg-slate-100 text-slate-400'
+                              : isCurrent
                               ? 'bg-blue-600 text-white'
                               : isCompleted
                               ? 'bg-emerald-600 text-white'
@@ -510,7 +567,9 @@ export function AddColaboradorModal({
                         <div className="min-w-0">
                           <p
                             className={`text-xs font-black truncate leading-tight ${
-                              isCurrent
+                              isSkippedStep3
+                                ? 'text-slate-400 line-through'
+                                : isCurrent
                                 ? 'text-blue-950'
                                 : isCompleted
                                 ? 'text-emerald-900'
@@ -520,7 +579,9 @@ export function AddColaboradorModal({
                             {s.title}
                           </p>
                           <p className="text-[10px] text-slate-400 truncate hidden sm:block">
-                            {s.subtitle}
+                            {isSkippedStep3
+                              ? 'Dispensado (sem login)'
+                              : s.subtitle}
                           </p>
                         </div>
                       </button>
@@ -626,9 +687,13 @@ export function AddColaboradorModal({
                           </label>
                           <input
                             id="colab-telefone"
-                            type="text"
+                            type="tel"
+                            inputMode="numeric"
+                            maxLength={15}
                             value={telefone}
-                            onChange={(e) => setTelefone(e.target.value)}
+                            onChange={(e) =>
+                              setTelefone(formatTelefoneInput(e.target.value))
+                            }
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') {
                                 e.preventDefault();
@@ -641,84 +706,102 @@ export function AddColaboradorModal({
                         </div>
                       </div>
 
-                      {/* E-mail e Senha Inicial */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                          <label
-                            htmlFor="colab-email"
-                            className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5"
-                          >
-                            <Mail className="w-3.5 h-3.5 text-slate-400" />
-                            <span>E-mail Corporativo (Login) *</span>
-                          </label>
-                          <input
-                            id="colab-email"
-                            type="email"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                handleNextStep();
-                              }
-                            }}
-                            placeholder="nome@imperialpizza.com"
-                            className={inputClass}
-                          />
-                        </div>
-
-                        <div>
-                          <div className="flex items-center justify-between mb-1.5">
-                            <label
-                              htmlFor="colab-password"
-                              className="text-xs font-bold text-slate-700 flex items-center gap-1.5"
-                            >
-                              <Lock className="w-3.5 h-3.5 text-slate-400" />
-                              <span>Senha Inicial *</span>
-                            </label>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPassword('Imperial@123');
-                                setShowPassword(true);
-                              }}
-                              className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 hover:underline cursor-pointer"
-                            >
-                              <KeyRound className="w-3 h-3" />
-                              <span>Padrão</span>
-                            </button>
-                          </div>
-
-                          <div className="relative">
+                      {/* E-mail e Senha Inicial (Opcionais) */}
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <div className="flex items-center justify-between mb-1.5">
+                              <label
+                                htmlFor="colab-email"
+                                className="text-xs font-bold text-slate-700 flex items-center gap-1.5"
+                              >
+                                <Mail className="w-3.5 h-3.5 text-slate-400" />
+                                <span>E-mail Corporativo (Login)</span>
+                              </label>
+                              <span className="text-[10px] font-semibold text-slate-400">
+                                Opcional
+                              </span>
+                            </div>
                             <input
-                              id="colab-password"
-                              type={showPassword ? 'text' : 'password'}
-                              value={password}
-                              onChange={(e) => setPassword(e.target.value)}
+                              id="colab-email"
+                              type="email"
+                              value={email}
+                              onChange={(e) => setEmail(e.target.value)}
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') {
                                   e.preventDefault();
                                   handleNextStep();
                                 }
                               }}
-                              placeholder="Mínimo 6 caracteres"
-                              className={`${inputClass} pr-10`}
+                              placeholder="nome@imperialpizza.com (opcional)"
+                              className={inputClass}
                             />
-                            <button
-                              type="button"
-                              onClick={() => setShowPassword((prev) => !prev)}
-                              tabIndex={-1}
-                              className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 hover:text-slate-600 cursor-pointer"
-                            >
-                              {showPassword ? (
-                                <EyeOff className="w-4 h-4" />
-                              ) : (
-                                <Eye className="w-4 h-4" />
-                              )}
-                            </button>
+                          </div>
+
+                          <div>
+                            <div className="flex items-center justify-between mb-1.5">
+                              <label
+                                htmlFor="colab-password"
+                                className="text-xs font-bold text-slate-700 flex items-center gap-1.5"
+                              >
+                                <Lock className="w-3.5 h-3.5 text-slate-400" />
+                                <span>Senha Inicial</span>
+                              </label>
+
+                              <div className="flex items-center gap-2">
+                                <span className="text-[10px] font-semibold text-slate-400">
+                                  Opcional
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setPassword('Imperial@123');
+                                    setShowPassword(true);
+                                  }}
+                                  className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 hover:underline cursor-pointer"
+                                >
+                                  <KeyRound className="w-3 h-3" />
+                                  <span>Padrão</span>
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="relative">
+                              <input
+                                id="colab-password"
+                                type={showPassword ? 'text' : 'password'}
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleNextStep();
+                                  }
+                                }}
+                                placeholder="Sem senha (ou mín. 6 caracteres)"
+                                className={`${inputClass} pr-10`}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowPassword((prev) => !prev)}
+                                tabIndex={-1}
+                                className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                              >
+                                {showPassword ? (
+                                  <EyeOff className="w-4 h-4" />
+                                ) : (
+                                  <Eye className="w-4 h-4" />
+                                )}
+                              </button>
+                            </div>
                           </div>
                         </div>
+
+                        <p className="text-[11px] text-slate-500 font-medium px-1">
+                          {hasLoginCredentials
+                            ? 'Com e-mail e senha preenchidos, o colaborador terá acesso ao sistema e você definirá as permissões na Etapa 3.'
+                            : 'Sem e-mail e senha, o colaborador será cadastrado apenas na equipe do setor (a Etapa 3 de Telas & Permissões não será necessária).'}
+                        </p>
                       </div>
                     </motion.div>
                   )}
@@ -942,7 +1025,16 @@ export function AddColaboradorModal({
                             <input
                               type="text"
                               value={chavePix}
-                              onChange={(e) => setChavePix(e.target.value)}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                if (tipoChavePix === 'telefone') {
+                                  setChavePix(formatTelefoneInput(val));
+                                } else if (tipoChavePix === 'cpf') {
+                                  setChavePix(formatCpfInput(val));
+                                } else {
+                                  setChavePix(val);
+                                }
+                              }}
                               placeholder="Informe a chave PIX para recebimentos..."
                               className={`${inputClass} bg-white border-emerald-200`}
                             />
@@ -1005,7 +1097,7 @@ export function AddColaboradorModal({
                 </div>
 
                 <div className="flex items-center gap-2.5">
-                  {step < 3 ? (
+                  {step < totalSteps ? (
                     <button
                       type="button"
                       onClick={handleNextStep}

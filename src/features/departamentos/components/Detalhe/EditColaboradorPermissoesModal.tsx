@@ -227,6 +227,11 @@ export function EditColaboradorPermissoesModal({
                         >
                           {colaborador.active ? 'Ativo' : 'Inativo'}
                         </span>
+                        {!colaborador.hasUser && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-50 text-amber-700 border border-amber-200">
+                            Sem Login
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs text-slate-500 font-semibold mt-0.5 truncate">
                         {colaborador.cargo || 'Colaborador'} •{' '}
@@ -359,7 +364,9 @@ export function EditColaboradorPermissoesModal({
                               Nível de Conta
                             </p>
                             <p className="text-xs font-black text-slate-900 uppercase mt-1">
-                              {colaborador.role || 'Operador'}
+                              {colaborador.hasUser
+                                ? colaborador.role || 'Operador'
+                                : 'Sem acesso ao sistema'}
                             </p>
                           </div>
 

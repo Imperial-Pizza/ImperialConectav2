@@ -115,7 +115,7 @@ export interface DadosBancariosColaboradorPayload {
 
 export interface NovoColaboradorPayload {
   nome: string;
-  email: string;
+  email?: string;
   password?: string;
   cargo?: string;
   telefone?: string;
