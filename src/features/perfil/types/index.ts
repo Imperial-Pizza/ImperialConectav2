@@ -96,11 +96,20 @@ export interface UserProfile {
   sobrenome: string | null;
   nome_social?: string | null;
   cpf?: string | null;
-  rg?: string | null;
   data_nascimento: string | null;
   telefone: string | null;
   email_corporativo?: string | null;
+  email_pessoal?: string | null;
   endereco?: string | null;
+  endereco_detalhes?: {
+    cep?: string | null;
+    logradouro?: string | null;
+    numero?: string | null;
+    complemento?: string | null;
+    bairro?: string | null;
+    cidade?: string | null;
+    estado?: string | null;
+  } | null;
   
   // Emergência
   contato_emergencia_nome: string | null;
@@ -148,6 +157,18 @@ export interface UserProfile {
   banco_agencia: string | null;
   banco_conta: string | null;
   tipo_conta: TipoConta | string | null;
+  dados_bancarios_detalhes?: {
+    banco_nome?: string | null;
+    banco_codigo?: string | null;
+    agencia?: string | null;
+    conta?: string | null;
+    digito_conta?: string | null;
+    tipo_conta?: string | null;
+    tipo_chave_pix?: string | null;
+    chave_pix?: string | null;
+    titular_nome?: string | null;
+    titular_cpf?: string | null;
+  } | null;
   
   // Avaliação & Feedback (Campos legados)
   pontos_fortes: string | null;
@@ -185,4 +206,4 @@ export interface UpdateProfileResponse {
   profile: UserProfile | null;
 }
 
-export type ProfileTab = 'pessoal' | 'seguranca' | 'contrato' | 'financeiro' | 'frequencia' | 'feedback' | '1on1' | 'documentos';
+export type ProfileTab = 'pessoal' | 'seguranca' | 'financeiro' | 'documentos';

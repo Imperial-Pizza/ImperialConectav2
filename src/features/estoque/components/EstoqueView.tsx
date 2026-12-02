@@ -1,10 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { AnimatePresence } from 'framer-motion';
+import { ArrowLeft, ShieldAlert } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 
 import { AppShell } from '@/layouts/AppShell';
+import { usePermissaoPagina } from '@/features/departamentos/hooks/usePermissaoPagina';
 
 import { EstoqueSidebar } from './Sidebar/EstoqueSidebar';
 import { EstoquePanel } from './Estoque/EstoquePanel';
@@ -22,8 +25,39 @@ import { useFornecedores } from '../hooks/useFornecedores';
 import { useCmv } from '../hooks/useCmv';
 import type { EstoqueSubModule, Fornecedor, Insumo, NovoFornecedor, NovoInsumo } from '../types';
 
+const ESTOQUE_SUBMODULE_TO_SLUG: Record<EstoqueSubModule, string> = {
+  estoque: 'estoque:controle',
+  'produtos-pesados': 'estoque:produtos-pesados',
+  fornecedores: 'estoque:fornecedores',
+  balanco: 'estoque:balanco',
+  cmv: 'estoque:cmv',
+};
+
 export default function EstoqueView() {
+  const router = useRouter();
+  const { can } = usePermissaoPagina();
+
+  const allowedSubModules = useMemo<EstoqueSubModule[]>(() => {
+    const all: EstoqueSubModule[] = [
+      'estoque',
+      'produtos-pesados',
+      'fornecedores',
+      'balanco',
+      'cmv',
+    ];
+    return all.filter((sub) => can('view', ESTOQUE_SUBMODULE_TO_SLUG[sub]));
+  }, [can]);
+
   const [activeSubModule, setActiveSubModule] = useState<EstoqueSubModule>('estoque');
+
+  useEffect(() => {
+    if (
+      allowedSubModules.length > 0 &&
+      !allowedSubModules.includes(activeSubModule)
+    ) {
+      setActiveSubModule(allowedSubModules[0]);
+    }
+  }, [allowedSubModules, activeSubModule]);
 
   // Estados de Modais de Insumos
   const [showAddModal, setShowAddModal] = useState(false);
@@ -110,6 +144,34 @@ export default function EstoqueView() {
 
   const fornecedoresNomes = fornecedoresHook.fornecedores.map((f) => f.nome);
 
+  if (allowedSubModules.length === 0) {
+    return (
+      <AppShell activeModule="estoque">
+        <div className="max-w-lg mx-auto my-12 rounded-3xl border border-red-200 bg-white p-10 text-center space-y-4 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-red-50 border border-red-100 text-red-600 flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="text-base font-black text-slate-900">
+              Acesso Restrito ao Módulo de Estoque
+            </h2>
+            <p className="text-xs text-slate-500">
+              Seu usuário não possui nenhuma página liberada neste módulo. Solicite a liberação ao administrador do departamento.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => router.push('/dashboard')}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Voltar ao Painel Principal</span>
+          </button>
+        </div>
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell activeModule="estoque">
       <Toaster position="top-right" />
@@ -117,6 +179,7 @@ export default function EstoqueView() {
       <div className="flex flex-col md:flex-row gap-4 md:gap-8 items-start w-full pb-20 md:pb-0">
         <EstoqueSidebar
           active={activeSubModule}
+          allowedSubModules={allowedSubModules}
           lowStockCount={estoque.lowStockCount}
           lowWeighedCount={produtosPesadosHook.lowWeighedCount}
           onChange={setActiveSubModule}
@@ -130,17 +193,39 @@ export default function EstoqueView() {
                 estoque={estoque}
                 fornecedores={fornecedoresHook.fornecedores}
                 onAddInsumo={() => {
+                  if (!can('create', 'estoque:controle')) {
+                    toast.error('Você não tem permissão para adicionar insumos.');
+                    return;
+                  }
                   setEditingInsumo(null);
                   setShowAddModal(true);
                 }}
                 onEditInsumo={(insumo) => {
+                  if (!can('edit', 'estoque:controle')) {
+                    toast.error('Você não tem permissão para editar insumos.');
+                    return;
+                  }
                   setEditingInsumo(insumo);
                 }}
                 onDeleteInsumo={(insumo) => {
+                  if (!can('delete', 'estoque:controle')) {
+                    toast.error('Você não tem permissão para excluir insumos.');
+                    return;
+                  }
                   setDeletingInsumo(insumo);
                 }}
-                onNavigateToFornecedores={() => setActiveSubModule('fornecedores')}
-                onNavigateToBalanco={() => setActiveSubModule('balanco')}
+                onNavigateToFornecedores={() => {
+                  if (allowedSubModules.includes('fornecedores')) {
+                    setActiveSubModule('fornecedores');
+                  }
+                }}
+                onNavigateToBalanco={() => {
+                  if (allowedSubModules.includes('balanco')) {
+                    setActiveSubModule('balanco');
+                  } else {
+                    toast.error('Você não tem permissão para acessar Balanço de Estoque.');
+                  }
+                }}
               />
             ) : activeSubModule === 'produtos-pesados' ? (
               <ProdutosPesadosPanel
@@ -153,13 +238,25 @@ export default function EstoqueView() {
                 key="fornecedores"
                 fornecedoresHook={fornecedoresHook}
                 onAddFornecedor={() => {
+                  if (!can('create', 'estoque:fornecedores')) {
+                    toast.error('Você não tem permissão para adicionar fornecedores.');
+                    return;
+                  }
                   setEditingFornecedor(null);
                   setShowAddFornecedorModal(true);
                 }}
                 onEditFornecedor={(fornecedor) => {
+                  if (!can('edit', 'estoque:fornecedores')) {
+                    toast.error('Você não tem permissão para editar fornecedores.');
+                    return;
+                  }
                   setEditingFornecedor(fornecedor);
                 }}
                 onDeleteFornecedor={(fornecedor) => {
+                  if (!can('delete', 'estoque:fornecedores')) {
+                    toast.error('Você não tem permissão para excluir fornecedores.');
+                    return;
+                  }
                   setDeletingFornecedor(fornecedor);
                 }}
               />
@@ -170,7 +267,11 @@ export default function EstoqueView() {
                 key="cmv"
                 cmv={cmv}
                 estoque={estoque}
-                onNavigateToEstoque={() => setActiveSubModule('estoque')}
+                onNavigateToEstoque={() => {
+                  if (allowedSubModules.includes('estoque')) {
+                    setActiveSubModule('estoque');
+                  }
+                }}
               />
             )}
           </AnimatePresence>

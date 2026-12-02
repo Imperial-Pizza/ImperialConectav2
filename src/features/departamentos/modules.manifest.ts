@@ -1,0 +1,375 @@
+import type {
+  ModuloManifestItem,
+  ModuloPaginaItem,
+  PaginaAcaoCode,
+  PaginaPermissaoConfig,
+  PermissoesPorPaginaMap,
+} from './types';
+
+/**
+ * Manifesto oficial de módulos prontos e ativos no sistema, suas páginas internas,
+ * ações suportadas (Visualizar, Adicionar, Editar, Excluir + Extras) e endpoints vinculados.
+ */
+export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
+  {
+    slug: 'dashboard',
+    nome: 'Painel Principal',
+    descricao: 'Hub Central com avisos, eventos, benefícios e atalhos da operação',
+    rota: '/dashboard',
+    icone: 'LayoutDashboard',
+    status: 'ativo',
+    ordem: 1,
+    departamentosCodigos: ['ADM-01', 'EST-01', 'DEP-01'],
+    subpaginas: [
+      {
+        slug: 'dashboard:atalhos',
+        moduloSlug: 'dashboard',
+        nome: 'Módulos & Atalhos Rápidos',
+        descricao: 'Cards de navegação rápida para os módulos liberados no Hub Central',
+        icone: 'LayoutGrid',
+        acoesSuportadas: ['view'],
+        extrasSuportados: [],
+        endpoints: [],
+      },
+      {
+        slug: 'dashboard:avisos',
+        moduloSlug: 'dashboard',
+        nome: 'Mural de Avisos & Comunicados',
+        descricao: 'Comunicados internos, alertas operacionais e recados da gestão',
+        icone: 'Megaphone',
+        acoesSuportadas: ['view'],
+        extrasSuportados: [],
+        endpoints: [],
+      },
+      {
+        slug: 'dashboard:eventos',
+        moduloSlug: 'dashboard',
+        nome: 'Agenda & Eventos',
+        descricao: 'Calendário de treinamentos, reuniões e datas importantes',
+        icone: 'Calendar',
+        acoesSuportadas: ['view'],
+        extrasSuportados: [],
+        endpoints: [],
+      },
+      {
+        slug: 'dashboard:beneficios',
+        moduloSlug: 'dashboard',
+        nome: 'Meus Benefícios',
+        descricao: 'Consulta de benefícios corporativos e convênios ativos',
+        icone: 'Gift',
+        acoesSuportadas: ['view'],
+        extrasSuportados: [],
+        endpoints: [],
+      },
+    ],
+  },
+  {
+    slug: 'estoque',
+    nome: 'Estoque',
+    descricao: 'Controle de massas, insumos, balanço, CMV e fornecedores',
+    rota: '/estoque',
+    icone: 'Package',
+    status: 'ativo',
+    ordem: 2,
+    departamentosCodigos: ['ADM-01', 'EST-01'],
+    subpaginas: [
+      {
+        slug: 'estoque:controle',
+        moduloSlug: 'estoque',
+        nome: 'Controle de Estoque',
+        descricao: 'Gestão de insumos, massas, queijos, molhos, níveis críticos e custos',
+        icone: 'Package',
+        acoesSuportadas: ['view', 'create', 'edit', 'delete'],
+        extrasSuportados: [
+          { code: 'import', label: 'Importar Planilha' },
+          { code: 'export', label: 'Exportar Dados' },
+          { code: 'movimentar', label: 'Movimentar Estoque' },
+        ],
+        endpoints: [
+          { method: 'GET', path: '/api/insumos', acao: 'view', servico: 'estoque' },
+          { method: 'GET', path: '/api/insumos/metricas', acao: 'view', servico: 'estoque' },
+          { method: 'POST', path: '/api/insumos', acao: 'create', servico: 'estoque' },
+          { method: 'PUT', path: '/api/insumos/{id}', acao: 'edit', servico: 'estoque' },
+          { method: 'DELETE', path: '/api/insumos/{id}', acao: 'delete', servico: 'estoque' },
+          { method: 'POST', path: '/api/insumos/importar', acao: 'import', servico: 'estoque' },
+          { method: 'POST', path: '/api/insumos/{id}/movimentacao', acao: 'movimentar', servico: 'estoque' },
+        ],
+      },
+      {
+        slug: 'estoque:produtos-pesados',
+        moduloSlug: 'estoque',
+        nome: 'Produtos Pesados',
+        descricao: 'Controle de pesagem, porcionamento, validade e etiquetas de balança',
+        icone: 'Scale',
+        acoesSuportadas: ['view', 'create', 'edit', 'delete'],
+        extrasSuportados: [
+          { code: 'etiqueta', label: 'Imprimir Etiqueta' },
+          { code: 'ajustar_pacotes', label: 'Ajustar Pacotes' },
+        ],
+        endpoints: [
+          { method: 'GET', path: '/api/produtos-pesados', acao: 'view', servico: 'estoque' },
+          { method: 'POST', path: '/api/produtos-pesados', acao: 'create', servico: 'estoque' },
+          { method: 'PUT', path: '/api/produtos-pesados/{id}', acao: 'edit', servico: 'estoque' },
+          { method: 'DELETE', path: '/api/produtos-pesados/{id}', acao: 'delete', servico: 'estoque' },
+          { method: 'PATCH', path: '/api/produtos-pesados/{id}/pacotes', acao: 'ajustar_pacotes', servico: 'estoque' },
+          { method: 'GET', path: '/api/produtos-pesados/{id}/etiqueta', acao: 'etiqueta', servico: 'estoque' },
+        ],
+      },
+      {
+        slug: 'estoque:fornecedores',
+        moduloSlug: 'estoque',
+        nome: 'Fornecedores',
+        descricao: 'Cadastro de fornecedores, contatos comerciais e categorias atendidas',
+        icone: 'Truck',
+        acoesSuportadas: ['view', 'create', 'edit', 'delete'],
+        extrasSuportados: [],
+        endpoints: [
+          { method: 'GET', path: '/api/fornecedores', acao: 'view', servico: 'estoque' },
+          { method: 'POST', path: '/api/fornecedores', acao: 'create', servico: 'estoque' },
+          { method: 'PUT', path: '/api/fornecedores/{id}', acao: 'edit', servico: 'estoque' },
+          { method: 'DELETE', path: '/api/fornecedores/{id}', acao: 'delete', servico: 'estoque' },
+        ],
+      },
+      {
+        slug: 'estoque:balanco',
+        moduloSlug: 'estoque',
+        nome: 'Balanço de Estoque',
+        descricao: 'Auditoria física, contagem de inventário e histórico de divergências',
+        icone: 'ClipboardCheck',
+        acoesSuportadas: ['view'],
+        extrasSuportados: [
+          { code: 'finalize', label: 'Finalizar Balanço' },
+        ],
+        endpoints: [
+          { method: 'GET', path: '/api/balanco/preparar', acao: 'view', servico: 'estoque' },
+          { method: 'GET', path: '/api/balanco/historico', acao: 'view', servico: 'estoque' },
+          { method: 'POST', path: '/api/balanco/finalizar', acao: 'finalize', servico: 'estoque' },
+        ],
+      },
+      {
+        slug: 'estoque:cmv',
+        moduloSlug: 'estoque',
+        nome: 'Cálculo de CMV Global',
+        descricao: 'Relatório gerencial de Custo de Mercadoria Vendida e análise financeira',
+        icone: 'BarChart3',
+        acoesSuportadas: ['view'],
+        extrasSuportados: [
+          { code: 'close', label: 'Fechar CMV' },
+        ],
+        endpoints: [
+          { method: 'GET', path: '/api/cmv/apuracao', acao: 'view', servico: 'estoque' },
+          { method: 'GET', path: '/api/cmv/historico', acao: 'view', servico: 'estoque' },
+          { method: 'POST', path: '/api/cmv/fechamento', acao: 'close', servico: 'estoque' },
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'departamentos',
+    nome: 'Departamentos',
+    descricao: 'Setores, centros de custo, gestores e equipes cadastradas',
+    rota: '/departamentos',
+    icone: 'Building2',
+    status: 'ativo',
+    ordem: 3,
+    departamentosCodigos: ['ADM-01', 'DEP-01'],
+    subpaginas: [
+      {
+        slug: 'departamentos:listagem',
+        moduloSlug: 'departamentos',
+        nome: 'Visão Geral de Departamentos',
+        descricao: 'Listagem em cards dos setores ativos, gestores e equipes',
+        icone: 'Building2',
+        acoesSuportadas: ['view', 'create', 'edit', 'delete'],
+        extrasSuportados: [],
+        endpoints: [
+          { method: 'GET', path: '/api/departamentos', acao: 'view', servico: 'auth' },
+          { method: 'GET', path: '/api/departamentos/stats', acao: 'view', servico: 'auth' },
+          { method: 'POST', path: '/api/departamentos', acao: 'create', servico: 'auth' },
+          { method: 'PUT', path: '/api/departamentos/{id}', acao: 'edit', servico: 'auth' },
+          { method: 'DELETE', path: '/api/departamentos/{id}', acao: 'delete', servico: 'auth' },
+        ],
+      },
+      {
+        slug: 'departamentos:colaboradores',
+        moduloSlug: 'departamentos',
+        nome: 'Colaboradores do Setor',
+        descricao: 'Visualização da equipe alocada, cargos, contatos e adição de membros',
+        icone: 'Users',
+        acoesSuportadas: ['view', 'create', 'edit', 'delete'],
+        extrasSuportados: [],
+        endpoints: [
+          { method: 'GET', path: '/api/departamentos/{id}', acao: 'view', servico: 'auth' },
+          { method: 'POST', path: '/api/colaboradores', acao: 'create', servico: 'auth' },
+          { method: 'PUT', path: '/api/colaboradores/{id}', acao: 'edit', servico: 'auth' },
+          { method: 'DELETE', path: '/api/colaboradores/{id}', acao: 'delete', servico: 'auth' },
+          { method: 'PUT', path: '/api/colaboradores/{id}/permissoes', acao: 'edit', servico: 'auth' },
+        ],
+      },
+      {
+        slug: 'departamentos:modulos',
+        moduloSlug: 'departamentos',
+        nome: 'Módulos do Sistema',
+        descricao: 'Gerenciamento de quais módulos do sistema pertencem ao departamento',
+        icone: 'Boxes',
+        acoesSuportadas: ['view', 'edit'],
+        extrasSuportados: [
+          { code: 'sync', label: 'Sincronizar Catálogo' },
+        ],
+        endpoints: [
+          { method: 'GET', path: '/api/modulos', acao: 'view', servico: 'auth' },
+          { method: 'PUT', path: '/api/departamentos/{id}/modulos', acao: 'edit', servico: 'auth' },
+          { method: 'POST', path: '/api/modulos/sync', acao: 'sync', servico: 'auth' },
+        ],
+      },
+    ],
+  },
+];
+
+/**
+ * Retorna a lista de subpáginas definidas no manifesto para um determinado módulo (slug).
+ */
+export function getSubpaginasByModuloSlug(moduloSlug: string): ModuloPaginaItem[] {
+  const found = SYSTEM_MODULES_MANIFEST.find(
+    (m) => m.slug.toLowerCase() === moduloSlug.toLowerCase()
+  );
+  return found?.subpaginas ?? [];
+}
+
+/**
+ * Retorna todas as subpáginas de todos os módulos ativos.
+ */
+export function getAllSubpaginas(): ModuloPaginaItem[] {
+  return SYSTEM_MODULES_MANIFEST.flatMap((m) => m.subpaginas ?? []);
+}
+
+/**
+ * Aplica um preset ('none' | 'leitura' | 'operar' | 'total') a uma página específica,
+ * respeitando apenas as ações e extras que a página suporta.
+ */
+export function applyPresetToPagina(
+  pagina: ModuloPaginaItem,
+  preset: 'none' | 'leitura' | 'operar' | 'total'
+): PaginaPermissaoConfig {
+  const acoes = pagina.acoesSuportadas ?? ['view'];
+  const extras = (pagina.extrasSuportados ?? []).map((e) => e.code);
+
+  if (preset === 'none') {
+    return { view: false, create: false, edit: false, delete: false, extras: [] };
+  }
+
+  if (preset === 'leitura') {
+    return {
+      view: acoes.includes('view'),
+      create: false,
+      edit: false,
+      delete: false,
+      extras: extras.filter((c) => c === 'export' || c === 'etiqueta'),
+    };
+  }
+
+  if (preset === 'operar') {
+    return {
+      view: acoes.includes('view'),
+      create: acoes.includes('create'),
+      edit: acoes.includes('edit'),
+      delete: false, // Excluir desligado por padrão no modo Operar/Coordenador
+      extras,
+    };
+  }
+
+  // 'total'
+  return {
+    view: acoes.includes('view'),
+    create: acoes.includes('create'),
+    edit: acoes.includes('edit'),
+    delete: acoes.includes('delete'),
+    extras,
+  };
+}
+
+/**
+ * Gera o mapa padrão de permissões por página com base no perfil (role) e nas páginas do departamento.
+ */
+export function buildDefaultPermissoesForRole(
+  role: string,
+  paginas: ModuloPaginaItem[],
+  depCodigo?: string
+): PermissoesPorPaginaMap {
+  const isAdmDep = (depCodigo || '').toUpperCase() === 'ADM-01';
+  const normRole = (role || 'operador').toLowerCase();
+  const map: PermissoesPorPaginaMap = {};
+
+  for (const pag of paginas) {
+    if (normRole === 'admin' || (isAdmDep && normRole === 'admin')) {
+      map[pag.slug] = applyPresetToPagina(pag, 'total');
+    } else if (normRole === 'coordenador') {
+      map[pag.slug] = applyPresetToPagina(pag, 'operar');
+    } else {
+      // Operador: leitura nas páginas operacionais; CMV e Gestão de Módulos ocultos por padrão
+      if (pag.slug === 'estoque:cmv' || pag.slug === 'departamentos:modulos') {
+        map[pag.slug] = applyPresetToPagina(pag, 'none');
+      } else {
+        map[pag.slug] = applyPresetToPagina(pag, 'leitura');
+      }
+    }
+  }
+
+  return map;
+}
+
+/**
+ * Garante a regra de consistência ao alternar uma ação na página:
+ * - Se ligar create, edit, delete ou qualquer extra -> liga `view` automaticamente.
+ * - Se desligar `view` -> desliga `create`, `edit`, `delete` e limpa `extras`.
+ */
+export function toggleAcaoInPermissao(
+  current: PaginaPermissaoConfig | undefined,
+  pagina: ModuloPaginaItem,
+  acao: PaginaAcaoCode
+): PaginaPermissaoConfig {
+  const base: PaginaPermissaoConfig = current
+    ? { ...current, extras: [...(current.extras ?? [])] }
+    : { view: false, create: false, edit: false, delete: false, extras: [] };
+
+  const suportadas = pagina.acoesSuportadas ?? ['view'];
+  if (!suportadas.includes(acao)) {
+    return base;
+  }
+
+  const nextValue = !base[acao];
+  base[acao] = nextValue;
+
+  if (acao === 'view' && !nextValue) {
+    base.create = false;
+    base.edit = false;
+    base.delete = false;
+    base.extras = [];
+  } else if (acao !== 'view' && nextValue) {
+    base.view = true;
+  }
+
+  return base;
+}
+
+/**
+ * Alterna uma ação extra (ex: 'import', 'finalize', 'close') garantindo que `view` fique ativo.
+ */
+export function toggleExtraInPermissao(
+  current: PaginaPermissaoConfig | undefined,
+  extraCode: string
+): PaginaPermissaoConfig {
+  const base: PaginaPermissaoConfig = current
+    ? { ...current, extras: [...(current.extras ?? [])] }
+    : { view: false, create: false, edit: false, delete: false, extras: [] };
+
+  const exists = base.extras.includes(extraCode);
+  if (exists) {
+    base.extras = base.extras.filter((c) => c !== extraCode);
+  } else {
+    base.extras.push(extraCode);
+    base.view = true;
+  }
+
+  return base;
+}
