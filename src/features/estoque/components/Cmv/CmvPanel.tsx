@@ -3,22 +3,19 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Calendar,
-  Clock,
   DollarSign,
   TrendingUp,
   Layers,
   Package,
   Sparkles,
   HelpCircle,
-  RotateCcw,
   AlertTriangle,
   CheckCircle2,
-  PieChart,
   ArrowRight,
   ShieldAlert,
   Percent,
   Lock,
+  Loader2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -31,9 +28,10 @@ import { formatCurrency, formatPercent } from '../../utils/format';
 import { META_CMV } from '../../utils/constants';
 import { CMV_PERIODOS_CONFIG } from '../../services/estoqueService';
 import { MagicBento, MagicBentoCard } from '@/components/ui/MagicBento';
-import type { UseCmvReturn } from '../../hooks/useCmv';
+import { formatarDataBrCurta, type UseCmvReturn } from '../../hooks/useCmv';
+import { CmvDateRangePicker } from './CmvDateRangePicker';
 import type { UseEstoqueReturn } from '../../hooks/useEstoque';
-import type { CmvPeriodoTipo, CmvValores } from '../../types';
+import type { CmvPeriodoTipo } from '../../types';
 
 interface CmvPanelProps {
   cmv: UseCmvReturn;
@@ -41,18 +39,16 @@ interface CmvPanelProps {
   onNavigateToEstoque?: () => void;
 }
 
-const PERIODOS_BOTOES: {
+const PERIODOS_RAPIDOS: {
   tipo: CmvPeriodoTipo;
   label: string;
-  badge: string;
-  iconeTempo: string;
 }[] = [
-  { tipo: 'diario', label: 'Diário', badge: 'Hoje', iconeTempo: '24h' },
-  { tipo: 'semanal', label: 'Semanal', badge: '7 dias', iconeTempo: '7d' },
-  { tipo: 'quinzenal', label: 'A 15 Dias', badge: '15 dias', iconeTempo: '15d' },
-  { tipo: 'mensal', label: 'Mensal', badge: '30 dias', iconeTempo: '30d' },
-  { tipo: 'trimestral', label: 'Trimestral', badge: '90 dias', iconeTempo: '3m' },
-  { tipo: 'anual', label: 'Anual', badge: '12 meses', iconeTempo: '1y' },
+  { tipo: 'diario', label: 'Hoje' },
+  { tipo: 'semanal', label: '7 dias' },
+  { tipo: 'quinzenal', label: '15 dias' },
+  { tipo: 'mensal', label: '30 dias' },
+  { tipo: 'trimestral', label: 'Trimestre' },
+  { tipo: 'anual', label: '12 meses' },
 ];
 
 export function CmvPanel({ cmv, estoque, onNavigateToEstoque }: CmvPanelProps) {
@@ -61,9 +57,15 @@ export function CmvPanel({ cmv, estoque, onNavigateToEstoque }: CmvPanelProps) {
     setPeriodo,
     valores,
     resultado,
-    origem,
     puxarDoEstoqueReal,
     configPeriodo,
+    dataInicio,
+    dataFim,
+    mesReferencia,
+    selecionarMes,
+    navegarMes,
+    atualizarIntervaloDatas,
+    carregando,
   } = cmv;
 
   const [mostrarFormula, setMostrarFormula] = useState(false);
@@ -90,7 +92,7 @@ export function CmvPanel({ cmv, estoque, onNavigateToEstoque }: CmvPanelProps) {
       className="space-y-6"
     >
       {/* 1. Header com Seletor Interativo de Períodos */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-xs space-y-4 sm:space-y-5">
+      <div className="relative z-30 bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-xs space-y-4 sm:space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-red-600 to-amber-500 text-white flex items-center justify-center shadow-md shadow-red-500/20 shrink-0">
@@ -173,48 +175,62 @@ export function CmvPanel({ cmv, estoque, onNavigateToEstoque }: CmvPanelProps) {
           )}
         </AnimatePresence>
 
-        {/* Barra de Seleção de Intervalos de Tempo (Diário, Semanal, 15 Dias, Mensal, Trimestral, Anual) */}
-        <div className="pt-2 border-t border-slate-100">
-          <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-slate-400" />
-            <span>Selecione a Janela de Apuração:</span>
-          </label>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-            {PERIODOS_BOTOES.map(({ tipo, label, badge, iconeTempo }) => {
-              const ativo = periodo === tipo;
-              return (
-                <button
-                  key={tipo}
-                  type="button"
-                  onClick={() => setPeriodo(tipo)}
-                  className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
-                    ativo
-                      ? 'bg-slate-900 border-slate-900 text-white shadow-md shadow-slate-900/15 scale-[1.02]'
-                      : 'bg-slate-50/80 hover:bg-slate-100/80 border-slate-200/90 text-slate-700 hover:text-slate-900'
-                  }`}
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <span
-                      className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md font-mono ${
-                        ativo ? 'bg-red-500 text-white' : 'bg-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {iconeTempo}
-                    </span>
-                    {ativo && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />}
-                  </div>
-                  <div>
-                    <p className={`text-xs font-black ${ativo ? 'text-white' : 'text-slate-900'}`}>
-                      {label}
-                    </p>
-                    <p className={`text-[10px] ${ativo ? 'text-slate-400' : 'text-slate-500'}`}>
-                      {badge}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
+        {/* Barra Unificada Minimalista: Segmented Control + Seletor de Mês & Calendário */}
+        <div className="pt-3.5 border-t border-slate-100 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          {/* Esquerda: Segmented Control com pill animado */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <div
+              role="tablist"
+              aria-label="Janela de apuração"
+              className="inline-flex flex-wrap sm:flex-nowrap items-center bg-slate-100/90 p-1 rounded-2xl border border-slate-200/70 gap-0.5"
+            >
+              {PERIODOS_RAPIDOS.map(({ tipo, label }) => {
+                const ativo = periodo === tipo;
+                return (
+                  <button
+                    key={tipo}
+                    type="button"
+                    role="tab"
+                    aria-selected={ativo}
+                    onClick={() => setPeriodo(tipo)}
+                    className={`relative px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      ativo ? 'text-white' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {ativo && (
+                      <motion.span
+                        layoutId="cmv-periodo-pill"
+                        transition={{ type: 'spring', stiffness: 450, damping: 34 }}
+                        className="absolute inset-0 rounded-xl bg-slate-900 shadow-xs"
+                      />
+                    )}
+                    <span className="relative z-10">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {carregando && (
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-500 px-2 py-1">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-red-600" />
+                <span className="hidden sm:inline">Atualizando...</span>
+              </span>
+            )}
           </div>
+
+          {/* Direita: Seletor de Mês (◀ Mês ▶) + Calendário Interativo de Intervalo */}
+          <CmvDateRangePicker
+            periodo={periodo}
+            dataInicio={dataInicio}
+            dataFim={dataFim}
+            mesReferencia={mesReferencia}
+            valoresDataInicio={valores.dataInicio}
+            valoresDataFim={valores.dataFim}
+            onSelectPreset={setPeriodo}
+            onSelectMes={selecionarMes}
+            onNavegarMes={navegarMes}
+            onApplyRange={atualizarIntervaloDatas}
+          />
         </div>
       </div>
 
@@ -245,7 +261,11 @@ export function CmvPanel({ cmv, estoque, onNavigateToEstoque }: CmvPanelProps) {
             <p className="text-2xl font-black text-slate-900 font-mono tracking-tight">
               {formatCurrency(valores.estoqueInicial)}
             </p>
-            <p className="text-[10px] text-slate-400">Saldo no início do período</p>
+            <p className="text-[10px] text-slate-400">
+              {valores.dataInicio
+                ? `Saldo em ${formatarDataBrCurta(valores.dataInicio)}`
+                : 'Saldo no início do período'}
+            </p>
           </div>
         </MagicBentoCard>
 
@@ -283,7 +303,11 @@ export function CmvPanel({ cmv, estoque, onNavigateToEstoque }: CmvPanelProps) {
             <p className="text-2xl font-black text-slate-900 font-mono tracking-tight">
               - {formatCurrency(valores.estoqueFinal)}
             </p>
-            <p className="text-[10px] text-slate-400">Inventário atual em câmara/despensa</p>
+            <p className="text-[10px] text-slate-400">
+              {valores.isPeriodoPassado && valores.dataFim
+                ? `Saldo reconstruído em ${formatarDataBrCurta(valores.dataFim)}`
+                : 'Inventário atual em câmara/despensa'}
+            </p>
           </div>
         </MagicBentoCard>
 
@@ -335,7 +359,7 @@ export function CmvPanel({ cmv, estoque, onNavigateToEstoque }: CmvPanelProps) {
                 </h2>
                 <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                  Ao Vivo do Estoque
+                  {valores.isPeriodoPassado ? 'Histórico do Estoque' : 'Ao Vivo do Estoque'}
                 </span>
                 <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 flex items-center gap-1">
                   <Lock className="w-3 h-3 text-slate-500" />

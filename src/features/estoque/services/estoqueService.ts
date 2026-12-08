@@ -60,6 +60,12 @@ export const CMV_PERIODOS_CONFIG: Record<
     subtitulo: 'Resultado fiscal e evolução patrimonial do ano',
     valoresPadrao: { ...CMV_VALORES_ZERADOS },
   },
+  personalizado: {
+    nome: 'Personalizado',
+    dias: 30,
+    subtitulo: 'Apuração histórica por mês anterior ou intervalo personalizado de datas',
+    valoresPadrao: { ...CMV_VALORES_ZERADOS },
+  },
 };
 
 export const CMV_INICIAL: CmvValores = { ...CMV_VALORES_ZERADOS };
@@ -121,8 +127,10 @@ export function valorTotalInsumo(item: Insumo): number {
 
 /** CMV = Estoque Inicial + Compras do Período - Estoque Final */
 export function calcularCmv(valores: CmvValores): CmvResultado {
-  const cmvGlobal =
-    valores.estoqueInicial + valores.comprasPeriodo - valores.estoqueFinal;
+  const cmvGlobal = Math.max(
+    0,
+    valores.estoqueInicial + valores.comprasPeriodo - valores.estoqueFinal
+  );
 
   const cmvPercentual =
     valores.faturamentoTotal > 0

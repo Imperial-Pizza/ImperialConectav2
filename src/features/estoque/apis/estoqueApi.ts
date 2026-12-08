@@ -520,8 +520,25 @@ export const estoqueApi = {
   // ==========================================
   // 5. CMV OPERACIONAL
   // ==========================================
-  apurarCmv: async (periodo: string = 'mensal') => {
-    const response = await fetch(`${API_URL}/cmv/apuracao?periodo=${periodo}`, {
+  apurarCmv: async (
+    periodo: string = 'mensal',
+    opcoes?: {
+      dataInicio?: string;
+      dataFim?: string;
+      mes?: string;
+      faturamentoManual?: number;
+    }
+  ) => {
+    const url = new URL(`${API_URL}/cmv/apuracao`);
+    url.searchParams.set('periodo', periodo);
+    if (opcoes?.dataInicio) url.searchParams.set('data_inicio', opcoes.dataInicio);
+    if (opcoes?.dataFim) url.searchParams.set('data_fim', opcoes.dataFim);
+    if (opcoes?.mes) url.searchParams.set('mes', opcoes.mes);
+    if (opcoes?.faturamentoManual !== undefined && opcoes.faturamentoManual > 0) {
+      url.searchParams.set('faturamento_manual', String(opcoes.faturamentoManual));
+    }
+
+    const response = await fetch(url.toString(), {
       headers: headers(),
     });
     return handle<any>(response, 'Erro ao apurar CMV do banco');
@@ -529,17 +546,25 @@ export const estoqueApi = {
 
   fecharCmv: async (dados: {
     periodo: string;
+    dataInicio?: string;
+    dataFim?: string;
     estoqueInicial: number;
     comprasPeriodo: number;
     estoqueFinal: number;
     faturamentoTotal: number;
     responsavel: string;
   }) => {
+    const hoje = new Date().toISOString().slice(0, 10);
     const payload = {
+      periodo_tipo: dados.periodo,
       periodo: dados.periodo,
+      data_inicio: dados.dataInicio || hoje,
+      data_fim: dados.dataFim || hoje,
       estoque_inicial: dados.estoqueInicial,
+      compras: dados.comprasPeriodo,
       compras_periodo: dados.comprasPeriodo,
       estoque_final: dados.estoqueFinal,
+      faturamento: dados.faturamentoTotal,
       faturamento_total: dados.faturamentoTotal,
       responsavel: dados.responsavel,
     };

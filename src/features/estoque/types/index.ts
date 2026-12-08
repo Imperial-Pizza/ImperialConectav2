@@ -70,7 +70,14 @@ export interface Insumo {
 
 export type NovoInsumo = Omit<Insumo, 'id'>;
 
-export type CmvPeriodoTipo = 'diario' | 'semanal' | 'quinzenal' | 'mensal' | 'trimestral' | 'anual';
+export type CmvPeriodoTipo =
+  | 'diario'
+  | 'semanal'
+  | 'quinzenal'
+  | 'mensal'
+  | 'trimestral'
+  | 'anual'
+  | 'personalizado';
 
 export type CmvOrigemDados = 'estoque_real' | 'manual';
 
@@ -80,6 +87,12 @@ export interface CmvValores {
   estoqueFinal: number;
   faturamentoTotal: number;
   origemDados?: CmvOrigemDados;
+  dataInicio?: string;
+  dataFim?: string;
+  dias?: number;
+  saidasPeriodo?: number;
+  totalMovimentacoes?: number;
+  isPeriodoPassado?: boolean;
 }
 
 export interface CmvResultado {

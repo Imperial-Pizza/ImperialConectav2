@@ -65,7 +65,7 @@ export function MagicBento({
         setIsHovered(false);
         setMousePos({ x: -1000, y: -1000 });
       }}
-      className={`relative grid transition-all ${className}`}
+      className={`relative isolate z-0 grid transition-all ${className}`}
       style={{
         gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
         gap: `${gap}px`,
@@ -138,7 +138,7 @@ export function MagicBentoCard({
         setCardMouse({ x: -1000, y: -1000 });
       }}
       onClick={onClick}
-      className={`group relative overflow-hidden bg-white border border-slate-200/90 shadow-sm hover:shadow-md transition-shadow ${colSpanClass} ${className}`}
+      className={`group relative isolate overflow-hidden bg-white border border-slate-200/90 shadow-sm hover:shadow-md transition-shadow ${colSpanClass} ${className}`}
       style={{
         borderRadius: `${radius}px`,
         ...style,
