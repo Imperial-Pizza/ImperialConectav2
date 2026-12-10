@@ -1,25 +1,31 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ArrowLeft,
   Camera,
   CheckCircle2,
+  Clock,
+  Coffee,
   Delete,
   Fingerprint,
   KeyRound,
-  Pizza,
+  LogIn,
+  LogOut,
+  Play,
   QrCode,
-  Sparkles,
+  ShieldCheck,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 import { pontoApi } from '../../apis/pontoApi';
 import { useLiveClock } from '../../hooks/useLiveClock';
 import {
   STATUS_DIA_META,
+  TIPO_BATIDA_BADGE,
   TIPO_BATIDA_LABELS,
+  TIPO_BATIDA_SHORT,
+  formatDateBr,
 } from '../../utils/pontoFormatters';
 import type {
   RegistroBatidaResult,
@@ -28,6 +34,13 @@ import type {
 } from '../../types';
 
 type TotemMode = 'pin' | 'qr';
+
+const TIPOS_ORDER: { tipo: TipoBatida; icon: LucideIcon }[] = [
+  { tipo: 'entrada', icon: LogIn },
+  { tipo: 'saida_intervalo', icon: Coffee },
+  { tipo: 'volta_intervalo', icon: Play },
+  { tipo: 'saida', icon: LogOut },
+];
 
 export default function TotemKioskView() {
   const [serverTime, setServerTime] = useState<string | null>(null);
@@ -58,33 +71,83 @@ export default function TotemKioskView() {
       .catch(() => {});
   }, []);
 
+  const resetFluxo = useCallback(() => {
+    setComprovante(null);
+    setIdentificado(null);
+    setPin('');
+    setQrInput('');
+  }, []);
+
   // Auto-reset do comprovante após 5 segundos para o próximo funcionário da fila
   useEffect(() => {
     if (!comprovante) return;
     const t = window.setTimeout(() => {
-      setComprovante(null);
-      setIdentificado(null);
-      setPin('');
-      setQrInput('');
+      resetFluxo();
     }, 5000);
     return () => window.clearTimeout(t);
-  }, [comprovante]);
+  }, [comprovante, resetFluxo]);
 
-  const handleIdentificarQr = useCallback(async (tokenRaw: string) => {
-    const clean = tokenRaw.trim();
-    if (!clean || busy) return;
+  const handleIdentificarQr = useCallback(
+    async (tokenRaw: string) => {
+      const clean = tokenRaw.trim();
+      if (!clean || busy) return;
+      setBusy(true);
+      try {
+        const res = await pontoApi.totemIdentificar({ qr_token: clean });
+        setIdentificado(res);
+        setTipoEscolhido(res.resumo_dia.proxima_batida);
+        setServerTime(res.servidor_agora);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : 'QR Code inválido.');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [busy]
+  );
+
+  const handleIdentificarPin = useCallback(async () => {
+    if (pin.length < 4 || busy) return;
     setBusy(true);
     try {
-      const res = await pontoApi.totemIdentificar({ qr_token: clean });
+      const res = await pontoApi.totemIdentificar({ pin });
       setIdentificado(res);
       setTipoEscolhido(res.resumo_dia.proxima_batida);
       setServerTime(res.servidor_agora);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'QR Code inválido.');
+      toast.error(err instanceof Error ? err.message : 'PIN não encontrado.');
+      setPin('');
     } finally {
       setBusy(false);
     }
-  }, [busy]);
+  }, [pin, busy]);
+
+  // Suporte a teclado numérico físico quando na aba PIN
+  useEffect(() => {
+    if (mode !== 'pin' || identificado || comprovante) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        setPin((prev) => (prev.length < 6 ? prev + e.key : prev));
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        setPin((prev) => prev.slice(0, -1));
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        setPin('');
+      } else if (e.key === 'Enter' && pin.length >= 4) {
+        e.preventDefault();
+        void handleIdentificarPin();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mode, identificado, comprovante, pin.length, handleIdentificarPin]);
 
   // Scanner de câmera em tempo real quando na aba QR
   useEffect(() => {
@@ -109,7 +172,7 @@ export default function TotemKioskView() {
       if (!navigator.mediaDevices?.getUserMedia) {
         setCameraSupported(false);
         setCameraError(
-          'Câmera não disponível neste navegador. Use um leitor QR USB ou o PIN numérico.'
+          'Câmera não disponível neste dispositivo. Use o leitor QR USB abaixo ou o PIN numérico.'
         );
         return;
       }
@@ -133,7 +196,7 @@ export default function TotemKioskView() {
         if (!BarcodeDetectorCtor) {
           setCameraSupported(false);
           setCameraError(
-            'Leitura automática via câmera requer Chrome/Edge/Android. Você pode usar leitor USB abaixo ou o PIN.'
+            'Leitura automática via câmera requer Chrome, Edge ou Android. Utilize o leitor USB abaixo ou o PIN numérico.'
           );
           return;
         }
@@ -156,7 +219,7 @@ export default function TotemKioskView() {
         }, 450);
       } catch {
         setCameraError(
-          'Permissão de câmera não concedida. Autorize a câmera no navegador ou utilize o leitor USB / Teclado PIN.'
+          'Permissão de câmera não concedida. Autorize o acesso no navegador ou utilize o leitor USB / PIN numérico.'
         );
       }
     };
@@ -175,22 +238,6 @@ export default function TotemKioskView() {
   const handleDigit = (d: string) => {
     if (pin.length >= 6) return;
     setPin((prev) => prev + d);
-  };
-
-  const handleIdentificarPin = async () => {
-    if (pin.length < 4 || busy) return;
-    setBusy(true);
-    try {
-      const res = await pontoApi.totemIdentificar({ pin });
-      setIdentificado(res);
-      setTipoEscolhido(res.resumo_dia.proxima_batida);
-      setServerTime(res.servidor_agora);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'PIN não encontrado.');
-      setPin('');
-    } finally {
-      setBusy(false);
-    }
   };
 
   const handleConfirmarBatida = async () => {
@@ -221,368 +268,524 @@ export default function TotemKioskView() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex flex-col justify-between p-4 sm:p-8 select-none">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-800 font-sans antialiased selection:bg-red-600 selection:text-white flex items-center justify-center select-none">
       <Toaster position="top-center" />
 
-      {/* Top Bar */}
-      <header className="max-w-5xl w-full mx-auto flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-red-600 to-amber-500 flex items-center justify-center shadow-lg shadow-red-600/30">
-            <Pizza className="w-6 h-6 text-white" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-black text-base tracking-wider">
-                IMPERIAL PIZZA
-              </span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-black">
-                TOTEM DE PONTO
-              </span>
-            </div>
-            <p className="text-xs text-slate-400 capitalize">{dateFullStr}</p>
-          </div>
-        </div>
+      {/* Conteúdo Central em 2 Colunas para Tablets / Desktop */}
+      <main className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 w-full items-stretch">
+          {/* COLUNA ESQUERDA: Relógio Oficial + Orientações do Quiosque */}
+          <div className="lg:col-span-5 bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-7 shadow-xs flex flex-col justify-between gap-6">
+            <div className="space-y-5">
+              {/* Relógio Digital */}
+              <div className="rounded-2xl bg-slate-50/80 border border-slate-200/80 p-5 sm:p-6 text-center lg:text-left space-y-1.5">
+                <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                  <Clock className="w-3.5 h-3.5 text-red-600" />
+                  <span>Horário Oficial Imperial</span>
+                </div>
 
-        <Link
-          href="/ponto"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-slate-300 transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Painel Web</span>
-        </Link>
-      </header>
+                <div className="text-4xl sm:text-5xl xl:text-6xl font-black font-mono tracking-tight tabular-nums text-slate-900 leading-none pt-1">
+                  {timeStr}
+                </div>
 
-      {/* Conteúdo Central */}
-      <main className="max-w-xl w-full mx-auto my-6 space-y-6">
-        {/* Relógio Gigante */}
-        <div className="text-center space-y-1">
-          <div className="text-5xl sm:text-7xl font-black tracking-tight tabular-nums text-white">
-            {timeStr}
-          </div>
-          <p className="text-xs font-bold text-slate-400">
-            Digite seu PIN ou aproxime seu Crachá QR Code
-          </p>
-        </div>
-
-        <AnimatePresence mode="wait">
-          {/* TELA 3: COMPROVANTE DE SUCESSO */}
-          {comprovante ? (
-            <motion.div
-              key="comprovante"
-              initial={{ scale: 0.92, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="bg-emerald-950/90 border-2 border-emerald-500 rounded-3xl p-8 text-center space-y-5 shadow-2xl"
-            >
-              <div className="w-16 h-16 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center mx-auto shadow-lg">
-                <CheckCircle2 className="w-10 h-10 stroke-[2.5]" />
-              </div>
-
-              <div className="space-y-1">
-                <span className="text-xs font-black uppercase tracking-widest text-emerald-300">
-                  Ponto Registrado com Sucesso!
-                </span>
-                <h2 className="text-2xl font-black text-white">
-                  {comprovante.colaborador.nome}
-                </h2>
-                <p className="text-xs text-emerald-200/80">
-                  {comprovante.colaborador.cargo} •{' '}
-                  {comprovante.colaborador.departamento_nome}
+                <p className="text-xs font-bold text-slate-500 capitalize pt-1">
+                  {dateFullStr}
                 </p>
               </div>
 
-              <div className="rounded-2xl bg-slate-950/60 border border-emerald-500/30 p-4 inline-block min-w-56">
-                <div className="text-xs font-bold text-emerald-300">
-                  {TIPO_BATIDA_LABELS[comprovante.batida.tipo]}
-                </div>
-                <div className="text-3xl font-black text-white tabular-nums mt-0.5">
-                  {comprovante.batida.hora_completa}
-                </div>
-              </div>
-
-              <p className="text-[11px] text-emerald-300/80">
-                Retornando automaticamente para o próximo colaborador...
-              </p>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setComprovante(null);
-                  setIdentificado(null);
-                  setPin('');
-                  setQrInput('');
-                }}
-                className="px-6 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black text-white cursor-pointer"
-              >
-                Concluir Agora
-              </button>
-            </motion.div>
-          ) : identificado ? (
-            /* TELA 2: CONFIRMAÇÃO DO COLABORADOR IDENTIFICADO */
-            <motion.div
-              key="confirmacao"
-              initial={{ y: 12, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 space-y-6 shadow-2xl"
-            >
-              <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-slate-950 font-black text-lg flex items-center justify-center shrink-0">
-                  {identificado.colaborador.avatar}
-                </div>
-                <div className="min-w-0">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
-                    Colaborador Identificado
-                  </span>
-                  <h2 className="text-xl font-black text-white truncate">
-                    {identificado.colaborador.nome}
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    {identificado.colaborador.cargo} •{' '}
-                    {identificado.colaborador.departamento_nome}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between rounded-2xl bg-slate-950/70 border border-slate-800 p-4 text-xs">
-                <div>
-                  <span className="text-slate-400 block">Status Atual</span>
-                  <strong className="text-white font-black">
-                    {
-                      STATUS_DIA_META[identificado.resumo_dia.status_dia]
-                        ?.label
-                    }
-                  </strong>
-                </div>
-                <div className="text-right">
-                  <span className="text-slate-400 block">Trabalhado Hoje</span>
-                  <strong className="text-emerald-400 font-black tabular-nums">
-                    {identificado.resumo_dia.horas_trabalhadas_fmt}
-                  </strong>
-                </div>
-              </div>
-
-              <div>
-                <span className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-2">
-                  Selecione ou confirme a batida
+              {/* Passo a Passo Rápido (oculto em telas muito pequenas para priorizar o teclado) */}
+              <div className="hidden sm:block space-y-3">
+                <span className="block text-[10px] font-black uppercase tracking-widest text-slate-400">
+                  Como registrar seu ponto
                 </span>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {(
-                    [
-                      'entrada',
-                      'saida_intervalo',
-                      'volta_intervalo',
-                      'saida',
-                    ] as TipoBatida[]
-                  ).map((t) => {
-                    const active = tipoEscolhido === t;
-                    return (
-                      <button
-                        key={t}
-                        type="button"
-                        onClick={() => setTipoEscolhido(t)}
-                        className={`p-3.5 rounded-2xl border text-left font-black text-xs transition-all cursor-pointer ${
-                          active
-                            ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-lg shadow-emerald-500/20'
-                            : 'bg-slate-950/60 text-slate-300 border-slate-800 hover:border-slate-700'
-                        }`}
-                      >
-                        {TIPO_BATIDA_LABELS[t]}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
 
-              <div className="grid grid-cols-3 gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIdentificado(null);
-                    setPin('');
-                    setQrInput('');
-                  }}
-                  className="py-4 rounded-2xl border border-slate-700 hover:bg-slate-800 text-xs font-black text-slate-300 cursor-pointer"
-                >
-                  Voltar
-                </button>
-
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleConfirmarBatida}
-                  className="col-span-2 py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 text-sm font-black shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Fingerprint className="w-5 h-5" />
-                  <span>
-                    {busy
-                      ? 'Registrando...'
-                      : `Bater ${TIPO_BATIDA_LABELS[tipoEscolhido]}`}
-                  </span>
-                </button>
-              </div>
-            </motion.div>
-          ) : (
-            /* TELA 1: ENTRADA POR PIN OU QR CODE */
-            <motion.div
-              key="entrada"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-6"
-            >
-              {/* Seletor PIN vs QR Code */}
-              <div className="grid grid-cols-2 gap-2 p-1.5 bg-slate-950 rounded-2xl border border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setMode('pin')}
-                  className={`py-3 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                    mode === 'pin'
-                      ? 'bg-white text-slate-950 shadow-sm'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <KeyRound className="w-4 h-4" />
-                  <span>PIN Numérico</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setMode('qr')}
-                  className={`py-3 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                    mode === 'qr'
-                      ? 'bg-white text-slate-950 shadow-sm'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <QrCode className="w-4 h-4" />
-                  <span>Crachá QR Code</span>
-                </button>
-              </div>
-
-              {mode === 'pin' ? (
-                <div className="space-y-4">
-                  {/* Visor do PIN */}
-                  <div className="h-16 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-center gap-3">
-                    {pin.length === 0 ? (
-                      <span className="text-xs font-bold text-slate-500">
-                        Digite seu PIN de 4 a 6 dígitos
+                <div className="space-y-2.5">
+                  {[
+                    {
+                      step: '01',
+                      title: 'Identifique-se',
+                      desc: 'Digite seu PIN individual ou aproxime o Crachá QR Code.',
+                    },
+                    {
+                      step: '02',
+                      title: 'Confira o turno',
+                      desc: 'O sistema sugere automaticamente sua próxima batida do dia.',
+                    },
+                    {
+                      step: '03',
+                      title: 'Confirme na tela',
+                      desc: 'Seu comprovante aparece na hora e já atualiza seu espelho.',
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.step}
+                      className="flex items-start gap-3 p-3 rounded-2xl border border-slate-100 bg-slate-50/50"
+                    >
+                      <span className="w-7 h-7 rounded-xl bg-slate-900 text-white text-[10px] font-black font-mono flex items-center justify-center shrink-0">
+                        {item.step}
                       </span>
-                    ) : (
-                      Array.from({ length: pin.length }).map((_, i) => (
-                        <span
-                          key={i}
-                          className="w-4 h-4 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50"
-                        />
-                      ))
-                    )}
-                  </div>
-
-                  {/* Teclado Touch */}
-                  <div className="grid grid-cols-3 gap-2.5">
-                    {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((n) => (
-                      <button
-                        key={n}
-                        type="button"
-                        onClick={() => handleDigit(n)}
-                        className="h-14 sm:h-16 rounded-2xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-2xl font-black text-white transition-all cursor-pointer"
-                      >
-                        {n}
-                      </button>
-                    ))}
-
-                    <button
-                      type="button"
-                      onClick={() => setPin('')}
-                      className="h-14 sm:h-16 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-black text-slate-400 cursor-pointer"
-                    >
-                      Limpar
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDigit('0')}
-                      className="h-14 sm:h-16 rounded-2xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-2xl font-black text-white transition-all cursor-pointer"
-                    >
-                      0
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setPin((p) => p.slice(0, -1))}
-                      className="h-14 sm:h-16 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 flex items-center justify-center text-slate-300 cursor-pointer"
-                      aria-label="Apagar dígito"
-                    >
-                      <Delete className="w-5 h-5" />
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={pin.length < 4 || busy}
-                    onClick={handleIdentificarPin}
-                    className="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-40 text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
-                  >
-                    <Fingerprint className="w-5 h-5" />
-                    <span>{busy ? 'Verificando...' : 'Continuar'}</span>
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {/* Área da Câmera */}
-                  <div className="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 aspect-video flex items-center justify-center">
-                    <video
-                      ref={videoRef}
-                      muted
-                      playsInline
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="pointer-events-none absolute inset-6 border-2 border-emerald-400/60 rounded-2xl" />
-                    {(!cameraSupported || cameraError) && (
-                      <div className="absolute inset-0 bg-slate-950/90 p-6 flex flex-col items-center justify-center text-center space-y-2">
-                        <Camera className="w-8 h-8 text-slate-500" />
-                        <p className="text-xs text-slate-300 max-w-xs">
-                          {cameraError}
+                      <div className="min-w-0">
+                        <p className="text-xs font-black text-slate-900">
+                          {item.title}
+                        </p>
+                        <p className="text-[11px] text-slate-500 leading-snug">
+                          {item.desc}
                         </p>
                       </div>
-                    )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Aviso de Segurança / Integração */}
+            <div className="hidden lg:flex items-center gap-3 rounded-2xl bg-slate-900 text-white p-4 shadow-sm">
+              <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-black">
+                  Integrado ao KodyVera Auth & RH
+                </p>
+                <p className="text-[11px] text-slate-300 leading-snug">
+                  Esqueceu seu PIN? Consulte na aba &ldquo;Bater Meu Ponto&rdquo; pelo celular.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* COLUNA DIREITA: Terminal Interativo (PIN / QR / Confirmação / Comprovante) */}
+          <div className="lg:col-span-7 flex flex-col">
+            <AnimatePresence mode="wait">
+              {/* TELA 3: COMPROVANTE DE SUCESSO */}
+              {comprovante ? (
+                <motion.div
+                  key="comprovante"
+                  initial={{ scale: 0.96, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="flex-1 bg-white border-2 border-emerald-500/80 rounded-3xl p-6 sm:p-8 shadow-md flex flex-col justify-between text-center space-y-6 relative overflow-hidden"
+                >
+                  {/* Barra animada de 5s para auto-reset */}
+                  <motion.div
+                    initial={{ scaleX: 1 }}
+                    animate={{ scaleX: 0 }}
+                    transition={{ duration: 5, ease: 'linear' }}
+                    style={{ transformOrigin: 'left' }}
+                    className="absolute top-0 left-0 right-0 h-1.5 bg-emerald-500"
+                  />
+
+                  <div className="space-y-3 pt-2">
+                    <div className="w-16 h-16 rounded-3xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto shadow-xs">
+                      <CheckCircle2 className="w-9 h-9 stroke-[2.3]" />
+                    </div>
+
+                    <div className="space-y-1">
+                      <span className="inline-block px-3 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase tracking-widest">
+                        Ponto Registrado com Sucesso
+                      </span>
+                      <h2 className="text-xl sm:text-2xl font-black text-slate-900 pt-1">
+                        {comprovante.colaborador.nome}
+                      </h2>
+                      <p className="text-xs font-medium text-slate-500">
+                        {comprovante.colaborador.cargo} •{' '}
+                        <strong className="text-slate-700">
+                          {comprovante.colaborador.departamento_nome}
+                        </strong>
+                      </p>
+                    </div>
                   </div>
 
-                  {/* Entrada compatível com Leitor QR USB (Keyboard Wedge) */}
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      handleIdentificarQr(qrInput);
-                    }}
-                    className="flex gap-2"
-                  >
-                    <input
-                      type="text"
-                      autoFocus
-                      value={qrInput}
-                      onChange={(e) => setQrInput(e.target.value)}
-                      placeholder="Leitor USB ou código do crachá (IMP-QR-...)"
-                      className="flex-1 px-4 py-3 rounded-2xl bg-slate-950 border border-slate-800 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      disabled={!qrInput.trim() || busy}
-                      className="px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 text-xs font-black cursor-pointer"
+                  {/* Card do Comprovante */}
+                  <div className="rounded-2xl bg-slate-50 border border-slate-200/90 p-5 max-w-sm w-full mx-auto space-y-2">
+                    <span
+                      className={`inline-block px-3 py-1 rounded-full border text-[11px] font-black ${
+                        TIPO_BATIDA_BADGE[comprovante.batida.tipo]
+                      }`}
                     >
-                      Validar
-                    </button>
-                  </form>
-                </div>
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </main>
+                      {TIPO_BATIDA_LABELS[comprovante.batida.tipo]}
+                    </span>
 
-      <footer className="text-center text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
-        <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
-        <span>Imperial Pizza • Totem Integrado ao KodyVera Auth & RH</span>
-      </footer>
+                    <div className="text-4xl font-black font-mono text-slate-900 tabular-nums">
+                      {comprovante.batida.hora_completa}
+                    </div>
+
+                    <p className="text-[11px] font-bold text-slate-400">
+                      Data de referência:{' '}
+                      {formatDateBr(comprovante.batida.data_referencia)}
+                    </p>
+                  </div>
+
+                  <div className="space-y-3">
+                    <p className="text-[11px] font-medium text-slate-400">
+                      Liberando a tela automaticamente para o próximo colaborador...
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={resetFluxo}
+                      className="w-full sm:w-auto px-8 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black shadow-sm transition-all cursor-pointer"
+                    >
+                      Concluir e Liberar Agora
+                    </button>
+                  </div>
+                </motion.div>
+              ) : identificado ? (
+                /* TELA 2: CONFIRMAÇÃO DO COLABORADOR IDENTIFICADO */
+                <motion.div
+                  key="confirmacao"
+                  initial={{ y: 10, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="flex-1 bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-xs flex flex-col justify-between space-y-6"
+                >
+                  {/* Perfil Identificado */}
+                  <div className="flex items-start sm:items-center justify-between gap-3 pb-5 border-b border-slate-100 flex-wrap">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-slate-900 text-white font-black text-base flex items-center justify-center shrink-0 shadow-sm">
+                        {identificado.colaborador.avatar}
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600">
+                          Colaborador Identificado
+                        </span>
+                        <h2 className="text-lg sm:text-xl font-black text-slate-900 truncate">
+                          {identificado.colaborador.nome}
+                        </h2>
+                        <p className="text-xs font-medium text-slate-500 truncate">
+                          {identificado.colaborador.cargo} •{' '}
+                          <strong className="text-slate-700">
+                            {identificado.colaborador.departamento_nome}
+                          </strong>
+                        </p>
+                      </div>
+                    </div>
+
+                    <span
+                      className={`px-3 py-1 rounded-full text-[11px] font-black border shrink-0 ${
+                        STATUS_DIA_META[identificado.resumo_dia.status_dia]
+                          ?.badgeClass
+                      }`}
+                    >
+                      {
+                        STATUS_DIA_META[identificado.resumo_dia.status_dia]
+                          ?.label
+                      }
+                    </span>
+                  </div>
+
+                  {/* Resumo das Batidas Já Registradas Hoje */}
+                  <div className="rounded-2xl bg-slate-50/90 border border-slate-200/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <span className="block text-[10px] font-black uppercase tracking-wider text-slate-400">
+                        Marcações de Hoje (
+                        {identificado.resumo_dia.batidas.length})
+                      </span>
+                      {identificado.resumo_dia.batidas.length === 0 ? (
+                        <span className="text-xs font-bold text-slate-500">
+                          Nenhuma batida registrada hoje ainda
+                        </span>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {identificado.resumo_dia.batidas.map((b) => (
+                            <span
+                              key={b.id}
+                              className={`px-2 py-0.5 rounded-lg border text-[11px] font-black font-mono ${
+                                TIPO_BATIDA_BADGE[b.tipo]
+                              }`}
+                            >
+                              {TIPO_BATIDA_SHORT[b.tipo]} {b.hora}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="sm:text-right shrink-0">
+                      <span className="block text-[10px] font-black uppercase tracking-wider text-emerald-600">
+                        Trabalhado Hoje
+                      </span>
+                      <strong className="text-lg font-black font-mono text-emerald-800 tabular-nums">
+                        {identificado.resumo_dia.horas_trabalhadas_fmt}
+                      </strong>
+                    </div>
+                  </div>
+
+                  {/* Seleção Visual dos 4 Turnos */}
+                  <div className="space-y-2">
+                    <span className="block text-[11px] font-black uppercase tracking-wider text-slate-500">
+                      Confirme ou altere o tipo da batida
+                    </span>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {TIPOS_ORDER.map(({ tipo, icon: Icon }) => {
+                        const selected = tipoEscolhido === tipo;
+                        const suggested =
+                          identificado.resumo_dia.proxima_batida === tipo;
+
+                        return (
+                          <button
+                            key={tipo}
+                            type="button"
+                            onClick={() => setTipoEscolhido(tipo)}
+                            className={`flex flex-col items-start p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                              selected
+                                ? 'bg-slate-900 text-white border-slate-900 shadow-md'
+                                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between w-full">
+                              <Icon
+                                className={`w-4 h-4 ${
+                                  selected
+                                    ? 'text-emerald-400'
+                                    : 'text-slate-500'
+                                }`}
+                              />
+                              {suggested && (
+                                <span
+                                  className={`text-[9px] font-black px-1.5 py-0.5 rounded-md ${
+                                    selected
+                                      ? 'bg-emerald-500/20 text-emerald-300'
+                                      : 'bg-emerald-100 text-emerald-700'
+                                  }`}
+                                >
+                                  Próx.
+                                </span>
+                              )}
+                            </div>
+
+                            <span className="text-xs font-black mt-2.5 leading-tight">
+                              {TIPO_BATIDA_LABELS[tipo]}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Ações Finais */}
+                  <div className="grid grid-cols-3 gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={resetFluxo}
+                      className="py-4 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-black text-slate-700 transition-colors cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+
+                    <motion.button
+                      whileTap={{ scale: 0.985 }}
+                      type="button"
+                      disabled={busy}
+                      onClick={handleConfirmarBatida}
+                      className="col-span-2 py-4 px-5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-60 text-white text-sm font-black shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2.5 transition-all cursor-pointer"
+                    >
+                      <Fingerprint className="w-5 h-5 shrink-0" />
+                      <span className="truncate">
+                        {busy
+                          ? 'Registrando...'
+                          : `Confirmar ${TIPO_BATIDA_LABELS[tipoEscolhido]}`}
+                      </span>
+                    </motion.button>
+                  </div>
+                </motion.div>
+              ) : (
+                /* TELA 1: ENTRADA POR PIN OU CRACHÁ QR CODE */
+                <motion.div
+                  key="entrada"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="flex-1 bg-white border border-slate-200/90 rounded-3xl p-5 sm:p-7 shadow-xs flex flex-col justify-between space-y-5"
+                >
+                  {/* Seletor PIN vs QR Code */}
+                  <div className="grid grid-cols-2 gap-1.5 p-1.5 bg-slate-100 rounded-2xl border border-slate-200/80">
+                    <button
+                      type="button"
+                      onClick={() => setMode('pin')}
+                      className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                        mode === 'pin'
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <KeyRound
+                        className={`w-4 h-4 ${
+                          mode === 'pin' ? 'text-amber-400' : 'text-slate-500'
+                        }`}
+                      />
+                      <span>PIN Numérico</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setMode('qr')}
+                      className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                        mode === 'qr'
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <QrCode
+                        className={`w-4 h-4 ${
+                          mode === 'qr' ? 'text-emerald-400' : 'text-slate-500'
+                        }`}
+                      />
+                      <span>Crachá QR Code</span>
+                    </button>
+                  </div>
+
+                  {mode === 'pin' ? (
+                    <div className="space-y-4">
+                      {/* Visor Moderno do PIN */}
+                      <div className="h-15 rounded-2xl bg-slate-50 border border-slate-200/90 px-4 flex items-center justify-center gap-3">
+                        {pin.length === 0 ? (
+                          <span className="text-xs font-bold text-slate-400">
+                            Digite seu PIN de 4 a 6 dígitos
+                          </span>
+                        ) : (
+                          <div className="flex items-center gap-2.5">
+                            {Array.from({ length: Math.max(4, pin.length) }).map(
+                              (_, i) => {
+                                const filled = i < pin.length;
+                                return (
+                                  <span
+                                    key={i}
+                                    className={`w-3.5 h-3.5 rounded-full transition-all ${
+                                      filled
+                                        ? 'bg-slate-900 scale-110'
+                                        : 'bg-slate-200'
+                                    }`}
+                                  />
+                                );
+                              }
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Teclado Touch Light Mode */}
+                      <div className="grid grid-cols-3 gap-2.5">
+                        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(
+                          (n) => (
+                            <button
+                              key={n}
+                              type="button"
+                              onClick={() => handleDigit(n)}
+                              className="h-13 sm:h-15 rounded-2xl bg-slate-50 hover:bg-slate-100 active:bg-slate-900 active:text-white border border-slate-200/90 text-xl sm:text-2xl font-black font-mono text-slate-900 shadow-2xs transition-all cursor-pointer"
+                            >
+                              {n}
+                            </button>
+                          )
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => setPin('')}
+                          className="h-13 sm:h-15 rounded-2xl bg-white hover:bg-red-50 hover:text-red-600 hover:border-red-200 border border-slate-200 text-xs font-black text-slate-500 transition-all cursor-pointer"
+                        >
+                          Limpar
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDigit('0')}
+                          className="h-13 sm:h-15 rounded-2xl bg-slate-50 hover:bg-slate-100 active:bg-slate-900 active:text-white border border-slate-200/90 text-xl sm:text-2xl font-black font-mono text-slate-900 shadow-2xs transition-all cursor-pointer"
+                        >
+                          0
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setPin((p) => p.slice(0, -1))}
+                          className="h-13 sm:h-15 rounded-2xl bg-white hover:bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 transition-all cursor-pointer"
+                          aria-label="Apagar dígito"
+                        >
+                          <Delete className="w-5 h-5" />
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={pin.length < 4 || busy}
+                        onClick={handleIdentificarPin}
+                        className="w-full py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white font-black text-sm shadow-md flex items-center justify-center gap-2.5 transition-all cursor-pointer"
+                      >
+                        <Fingerprint
+                          className={`w-5 h-5 ${
+                            pin.length >= 4
+                              ? 'text-emerald-400'
+                              : 'text-slate-400'
+                          }`}
+                        />
+                        <span>
+                          {busy ? 'Identificando...' : 'Identificar Colaborador'}
+                        </span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {/* Área da Câmera */}
+                      <div className="relative rounded-2xl overflow-hidden bg-slate-900 border border-slate-200 aspect-video flex items-center justify-center">
+                        <video
+                          ref={videoRef}
+                          muted
+                          playsInline
+                          className="w-full h-full object-cover"
+                        />
+                        <div className="pointer-events-none absolute inset-6 border-2 border-dashed border-emerald-400/80 rounded-2xl" />
+
+                        {cameraSupported && !cameraError && (
+                          <span className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-slate-900/80 backdrop-blur-xs text-[10px] font-black text-emerald-300">
+                            Posicione o QR Code do crachá na moldura
+                          </span>
+                        )}
+
+                        {(!cameraSupported || cameraError) && (
+                          <div className="absolute inset-0 bg-slate-50 p-6 flex flex-col items-center justify-center text-center space-y-2.5">
+                            <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-slate-400 shadow-2xs">
+                              <Camera className="w-6 h-6" />
+                            </div>
+                            <p className="text-xs font-medium text-slate-600 max-w-xs leading-relaxed">
+                              {cameraError}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Entrada compatível com Leitor QR USB (Keyboard Wedge) */}
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void handleIdentificarQr(qrInput);
+                        }}
+                        className="flex flex-col sm:flex-row gap-2"
+                      >
+                        <input
+                          type="text"
+                          autoFocus
+                          value={qrInput}
+                          onChange={(e) => setQrInput(e.target.value)}
+                          placeholder="Leitor QR USB ou código do crachá (IMP-QR-...)"
+                          className="flex-1 px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-slate-900 focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          disabled={!qrInput.trim() || busy}
+                          className="px-6 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-black transition-all cursor-pointer"
+                        >
+                          {busy ? 'Validando...' : 'Validar Crachá'}
+                        </button>
+                      </form>
+                    </div>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+      </main>
     </div>
   );
 }
