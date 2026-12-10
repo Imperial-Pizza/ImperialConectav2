@@ -83,10 +83,11 @@ export const modules: DashboardModule[] = [
   {
     id: 'ponto',
     name: 'Batida de Ponto',
-    desc: 'Controle de jornada e registro de ponto da equipe',
+    desc: 'Controle de jornada, batida web, totem PIN/QR Code e espelho da equipe',
     icon: Fingerprint,
     color: 'from-teal-600 to-emerald-700',
-    available: false,
+    available: true,
+    href: '/ponto',
   },
   {
     id: 'administracao',

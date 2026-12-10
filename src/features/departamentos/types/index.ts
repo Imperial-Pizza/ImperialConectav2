@@ -16,7 +16,7 @@ export interface ModuloPaginaEndpointItem {
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   path: string;
   acao: PaginaAcaoCode | string;
-  servico: 'auth' | 'estoque';
+  servico: 'auth' | 'estoque' | 'ponto';
 }
 
 export interface PaginaPermissaoConfig {

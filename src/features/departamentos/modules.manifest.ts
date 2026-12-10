@@ -224,6 +224,89 @@ export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
       },
     ],
   },
+  {
+    slug: 'ponto',
+    nome: 'Batida de Ponto',
+    descricao: 'Controle de jornada, batida web, totem PIN/QR Code e espelho da equipe',
+    rota: '/ponto',
+    icone: 'Fingerprint',
+    status: 'ativo',
+    ordem: 4,
+    departamentosCodigos: ['ADM-01', 'EST-01', 'DEP-01'],
+    subpaginas: [
+      {
+        slug: 'ponto:registrar',
+        moduloSlug: 'ponto',
+        nome: 'Bater Meu Ponto',
+        descricao: 'Relógio em tempo real, registro rápido de jornada e consulta do próprio PIN/QR Code',
+        icone: 'Fingerprint',
+        acoesSuportadas: ['view', 'create'],
+        extrasSuportados: [],
+        endpoints: [
+          { method: 'GET', path: '/api/ponto/meu-hoje', acao: 'view', servico: 'ponto' },
+          { method: 'POST', path: '/api/ponto/batidas', acao: 'create', servico: 'ponto' },
+        ],
+      },
+      {
+        slug: 'ponto:meu-espelho',
+        moduloSlug: 'ponto',
+        nome: 'Meu Espelho & Ajustes',
+        descricao: 'Consulta do histórico mensal próprio de batidas e abertura de solicitação de ajuste',
+        icone: 'CalendarClock',
+        acoesSuportadas: ['view', 'create'],
+        extrasSuportados: [{ code: 'export', label: 'Exportar Espelho CSV' }],
+        endpoints: [
+          { method: 'GET', path: '/api/ponto/meu-espelho', acao: 'view', servico: 'ponto' },
+          { method: 'POST', path: '/api/ponto/meus-ajustes', acao: 'create', servico: 'ponto' },
+        ],
+      },
+      {
+        slug: 'ponto:espelho-equipe',
+        moduloSlug: 'ponto',
+        nome: 'Espelho de Ponto Geral (ADM)',
+        descricao: 'Consulta mensal por funcionário, edição administrativa de batidas e exportação CSV',
+        icone: 'FileSpreadsheet',
+        acoesSuportadas: ['view', 'create', 'edit', 'delete'],
+        extrasSuportados: [{ code: 'export', label: 'Exportar Espelho CSV' }],
+        endpoints: [
+          { method: 'GET', path: '/api/ponto/espelho', acao: 'view', servico: 'ponto' },
+          { method: 'GET', path: '/api/ponto/funcionarios', acao: 'view', servico: 'ponto' },
+          { method: 'POST', path: '/api/ponto/admin/batidas', acao: 'create', servico: 'ponto' },
+          { method: 'PUT', path: '/api/ponto/admin/batidas/{id}', acao: 'edit', servico: 'ponto' },
+          { method: 'DELETE', path: '/api/ponto/admin/batidas/{id}', acao: 'delete', servico: 'ponto' },
+        ],
+      },
+      {
+        slug: 'ponto:ajustes',
+        moduloSlug: 'ponto',
+        nome: 'Aprovação de Ajustes (ADM)',
+        descricao: 'Fila de análise, aprovação e recusa de ajustes de ponto pelo Departamento Administrativo',
+        icone: 'CheckCircle2',
+        acoesSuportadas: ['view', 'edit'],
+        extrasSuportados: [{ code: 'approve', label: 'Aprovar / Recusar Ajuste' }],
+        endpoints: [
+          { method: 'GET', path: '/api/ponto/ajustes', acao: 'view', servico: 'ponto' },
+          { method: 'PATCH', path: '/api/ponto/ajustes/{id}', acao: 'approve', servico: 'ponto' },
+        ],
+      },
+      {
+        slug: 'ponto:credenciais',
+        moduloSlug: 'ponto',
+        nome: 'Totem PIN & QR Code (ADM)',
+        descricao: 'Gestão de PINs numéricos, emissão de crachás QR Code e acesso ao Totem da Loja',
+        icone: 'QrCode',
+        acoesSuportadas: ['view', 'edit'],
+        extrasSuportados: [
+          { code: 'regenerate_pin', label: 'Alterar / Gerar PIN' },
+          { code: 'regenerate_qr', label: 'Regenerar QR Code' },
+        ],
+        endpoints: [
+          { method: 'PUT', path: '/api/ponto/credenciais/{id}/pin', acao: 'regenerate_pin', servico: 'ponto' },
+          { method: 'POST', path: '/api/ponto/credenciais/{id}/regenerar-qr', acao: 'regenerate_qr', servico: 'ponto' },
+        ],
+      },
+    ],
+  },
 ];
 
 /**
@@ -300,7 +383,23 @@ export function buildDefaultPermissoesForRole(
   const normRole = (role || 'operador').toLowerCase();
   const map: PermissoesPorPaginaMap = {};
 
+  const adminOnlyPontoSlugs = [
+    'ponto:espelho-equipe',
+    'ponto:ajustes',
+    'ponto:credenciais',
+  ];
+
   for (const pag of paginas) {
+    if (adminOnlyPontoSlugs.includes(pag.slug) && normRole !== 'admin' && !isAdmDep) {
+      map[pag.slug] = applyPresetToPagina(pag, 'none');
+      continue;
+    }
+
+    if (pag.slug === 'ponto:registrar' || pag.slug === 'ponto:meu-espelho') {
+      map[pag.slug] = applyPresetToPagina(pag, 'operar');
+      continue;
+    }
+
     if (normRole === 'admin' || (isAdmDep && normRole === 'admin')) {
       map[pag.slug] = applyPresetToPagina(pag, 'total');
     } else if (normRole === 'coordenador') {
