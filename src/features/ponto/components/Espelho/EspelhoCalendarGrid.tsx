@@ -5,6 +5,7 @@ import {
   Clock,
   Coffee,
   Edit3,
+  FileCheck2,
   FileClock,
   FilePlus2,
   Plus,
@@ -35,12 +36,28 @@ interface EspelhoCalendarGridProps {
     suggestedTipo?: TipoBatida,
     targetBatida?: BatidaPonto
   ) => void;
-  onAddBatidaAdmin: (dia: EspelhoDiaItem, suggestedTipo?: TipoBatida) => void;
+  onAddBatidaAdmin: (
+    dia: EspelhoDiaItem,
+    suggestedTipo?: TipoBatida,
+    initialMode?: 'single' | 'justified'
+  ) => void;
   onEditBatidaAdmin: (batida: BatidaPonto) => void;
   onDeleteBatidaAdmin: (batida: BatidaPonto) => void;
 }
 
 const WEEKDAYS_HEADER = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+function extractJustificativaDia(batidas: BatidaPonto[]): string | null {
+  for (const b of batidas) {
+    if (
+      b.observacao &&
+      b.observacao.toLowerCase().includes('falta justificada')
+    ) {
+      return b.observacao;
+    }
+  }
+  return null;
+}
 
 export function EspelhoCalendarGrid({
   mode,
@@ -87,6 +104,10 @@ export function EspelhoCalendarGrid({
     ? ajustesPorData[selectedDia.data] ?? []
     : [];
 
+  const selectedJustificativa = selectedDia
+    ? extractJustificativaDia(selectedDia.resumo.batidas)
+    : null;
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
       {/* Grade Mensal 7 Colunas */}
@@ -118,6 +139,7 @@ export function EspelhoCalendarGrid({
             const isSelected = selectedDia?.data === dia.data;
             const batidas = dia.resumo.batidas;
             const hasBatidas = batidas.length > 0;
+            const isJustified = Boolean(extractJustificativaDia(batidas));
             const ajustesDia = ajustesPorData[dia.data] ?? [];
             const hasPendingAjuste = ajustesDia.some(
               (a) => a.status === 'pendente'
@@ -137,6 +159,8 @@ export function EspelhoCalendarGrid({
             const dotColor =
               hasPendingAjuste || isIncomplete
                 ? 'bg-amber-500'
+                : isJustified
+                ? 'bg-indigo-500'
                 : hasBatidas
                 ? 'bg-emerald-500'
                 : isMissingWeekday
@@ -153,6 +177,8 @@ export function EspelhoCalendarGrid({
                     ? 'ring-2 ring-slate-900 border-slate-900 bg-white shadow-md'
                     : dia.is_hoje
                     ? 'bg-emerald-50/70 border-emerald-300 hover:border-emerald-400'
+                    : isJustified
+                    ? 'bg-indigo-50/40 border-indigo-200/90 hover:border-indigo-300 hover:shadow-xs'
                     : hasBatidas
                     ? 'bg-white border-emerald-200/80 hover:border-emerald-300 hover:shadow-xs'
                     : dia.fim_de_semana || dia.is_futuro
@@ -166,6 +192,8 @@ export function EspelhoCalendarGrid({
                     className={`text-xs sm:text-sm font-black font-mono tabular-nums leading-none ${
                       dia.is_hoje
                         ? 'text-emerald-700'
+                        : isJustified
+                        ? 'text-indigo-900'
                         : dia.fim_de_semana && !hasBatidas
                         ? 'text-slate-400'
                         : 'text-slate-800'
@@ -187,7 +215,16 @@ export function EspelhoCalendarGrid({
 
                 {/* Rodapé da Célula: Horas ou Resumo Compacto */}
                 <div className="w-full space-y-0.5 mt-1">
-                  {hasBatidas ? (
+                  {isJustified ? (
+                    <>
+                      <div className="text-[10px] sm:text-[11px] font-black font-mono text-indigo-700 tabular-nums truncate">
+                        {dia.resumo.horas_trabalhadas_fmt}
+                      </div>
+                      <div className="hidden sm:block text-[9px] font-black text-indigo-600 truncate">
+                        Justificada
+                      </div>
+                    </>
+                  ) : hasBatidas ? (
                     <>
                       <div className="text-[10px] sm:text-[11px] font-black font-mono text-emerald-700 tabular-nums truncate">
                         {dia.resumo.horas_trabalhadas_fmt}
@@ -211,6 +248,30 @@ export function EspelhoCalendarGrid({
             );
           })}
         </div>
+
+        {/* Legenda Integrada ao Rodapé do Calendário */}
+        <div className="pt-3 border-t border-slate-100 flex items-center justify-center sm:justify-start gap-4 text-[11px] font-bold text-slate-500 flex-wrap">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            Com registro
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-indigo-500" />
+            Falta justificada
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-amber-500" />
+            Parcial / Ajuste pendente
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-red-400" />
+            Sem batida
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-slate-300" />
+            Folga / Futuro
+          </span>
+        </div>
       </div>
 
       {/* Painel Inspetor do Dia Selecionado */}
@@ -230,16 +291,37 @@ export function EspelhoCalendarGrid({
               </h3>
             </div>
 
-            <span
-              className={`px-2.5 py-1 rounded-full text-[10px] font-black border ${
-                STATUS_DIA_META[selectedDia.resumo.status_dia]?.badgeClass ??
-                'bg-slate-100 text-slate-600 border-slate-200'
-              }`}
-            >
-              {STATUS_DIA_META[selectedDia.resumo.status_dia]?.label ??
-                selectedDia.resumo.status_dia}
-            </span>
+            {selectedJustificativa ? (
+              <span className="px-2.5 py-1 rounded-full text-[10px] font-black border bg-indigo-50 text-indigo-700 border-indigo-200">
+                Falta Justificada
+              </span>
+            ) : (
+              <span
+                className={`px-2.5 py-1 rounded-full text-[10px] font-black border ${
+                  STATUS_DIA_META[selectedDia.resumo.status_dia]?.badgeClass ??
+                  'bg-slate-100 text-slate-600 border-slate-200'
+                }`}
+              >
+                {STATUS_DIA_META[selectedDia.resumo.status_dia]?.label ??
+                  selectedDia.resumo.status_dia}
+              </span>
+            )}
           </div>
+
+          {/* Banner de Falta Justificada / Abono */}
+          {selectedJustificativa && (
+            <div className="rounded-2xl bg-indigo-50/80 border border-indigo-200/90 p-3 flex items-start gap-2.5">
+              <FileCheck2 className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <span className="block text-[10px] font-black uppercase tracking-wider text-indigo-700">
+                  Ausência Abonada pela Administração
+                </span>
+                <p className="text-xs font-bold text-indigo-950 mt-0.5 break-words">
+                  {selectedJustificativa}
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Mini Métricas do Dia */}
           <div className="grid grid-cols-2 gap-2.5">
@@ -379,7 +461,7 @@ export function EspelhoCalendarGrid({
             </div>
           )}
 
-          {/* CTA Principal do Dia */}
+          {/* CTAs Principais do Dia */}
           {mode === 'self' ? (
             !selectedDia.is_futuro && (
               <button
@@ -397,16 +479,33 @@ export function EspelhoCalendarGrid({
               </button>
             )
           ) : (
-            <button
-              type="button"
-              onClick={() =>
-                onAddBatidaAdmin(selectedDia, selectedDia.resumo.proxima_batida)
-              }
-              className="w-full py-3 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
-            >
-              <Plus className="w-4 h-4 text-emerald-400" />
-              <span>Incluir Batida neste Dia</span>
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() =>
+                  onAddBatidaAdmin(
+                    selectedDia,
+                    selectedDia.resumo.proxima_batida,
+                    'single'
+                  )
+                }
+                className="w-full py-3 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+              >
+                <Plus className="w-4 h-4 text-emerald-400" />
+                <span>Incluir Batida neste Dia</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  onAddBatidaAdmin(selectedDia, 'entrada', 'justified')
+                }
+                className="w-full py-2.5 px-4 rounded-2xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/90 text-indigo-800 text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer"
+              >
+                <FileCheck2 className="w-4 h-4 text-indigo-600" />
+                <span>Lançar Falta Justificada (4 Batidas)</span>
+              </button>
+            </div>
           )}
         </div>
       )}

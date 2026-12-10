@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Coffee,
+  FileCheck2,
   LogIn,
   LogOut,
   Play,
@@ -17,6 +18,7 @@ import {
   TIPO_BATIDA_LABELS,
   exportarEspelhoCsv,
   formatDateBr,
+  formatSecondsToHoursMinutes,
 } from '../../utils/pontoFormatters';
 import type {
   AjustePonto,
@@ -62,6 +64,37 @@ const QUICK_REASONS = [
   'Atividade externa / operação',
 ];
 
+const JUSTIFICATIVA_TIPOS = [
+  'Atestado Médico',
+  'Falta Justificada',
+  'Folga / Banco de Horas',
+  'Declaração / Licença',
+];
+
+const JORNADA_PRESETS = [
+  {
+    label: 'Comercial (08h–17h)',
+    entrada: '08:00',
+    saida_intervalo: '12:00',
+    volta_intervalo: '13:00',
+    saida: '17:00',
+  },
+  {
+    label: 'Operação Loja (15h–23h20)',
+    entrada: '15:00',
+    saida_intervalo: '19:00',
+    volta_intervalo: '20:00',
+    saida: '23:20',
+  },
+  {
+    label: 'Turno 6h (17h–23h15)',
+    entrada: '17:00',
+    saida_intervalo: '20:00',
+    volta_intervalo: '20:15',
+    saida: '23:15',
+  },
+];
+
 function getDefaultHoraForTipo(tipo: TipoBatida): string {
   return TIPOS_OPTIONS.find((o) => o.tipo === tipo)?.defaultHora ?? '08:00';
 }
@@ -77,6 +110,12 @@ function getTodayIso(): string {
     2,
     '0'
   )}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function timeToMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return -1;
+  return h * 60 + m;
 }
 
 export function EspelhoMensalPanel({
@@ -107,9 +146,28 @@ export function EspelhoMensalPanel({
   // Modal de adição/edição administrativa (modo ADM)
   const [adminAddDate, setAdminAddDate] = useState<string | null>(null);
   const [editingBatida, setEditingBatida] = useState<BatidaPonto | null>(null);
+  const [admLaunchMode, setAdmLaunchMode] = useState<'single' | 'justified'>(
+    'single'
+  );
   const [admTipo, setAdmTipo] = useState<TipoBatida>('entrada');
   const [admHora, setAdmHora] = useState('08:00');
   const [admObs, setAdmObs] = useState('');
+
+  // Campos para Falta Justificada (4 batidas automáticas)
+  const [justCategoria, setJustCategoria] =
+    useState<string>('Atestado Médico');
+  const [justHorarios, setJustHorarios] = useState<{
+    entrada: string;
+    saida_intervalo: string;
+    volta_intervalo: string;
+    saida: string;
+  }>({
+    entrada: '08:00',
+    saida_intervalo: '12:00',
+    volta_intervalo: '13:00',
+    saida: '17:00',
+  });
+  const [justMotivo, setJustMotivo] = useState('');
   const [savingAdm, setSavingAdm] = useState(false);
 
   useEffect(() => {
@@ -152,6 +210,32 @@ export function EspelhoMensalPanel({
     return uteisPassados;
   }, [espelho]);
 
+  // Cálculo em tempo real das horas que serão abonadas pelas 4 batidas
+  const justPreviewTotals = useMemo(() => {
+    const mEnt = timeToMinutes(justHorarios.entrada);
+    const mInt = timeToMinutes(justHorarios.saida_intervalo);
+    const mRet = timeToMinutes(justHorarios.volta_intervalo);
+    const mSai = timeToMinutes(justHorarios.saida);
+
+    if (
+      mEnt < 0 ||
+      mInt < 0 ||
+      mRet < 0 ||
+      mSai < 0 ||
+      !(mEnt < mInt && mInt < mRet && mRet < mSai)
+    ) {
+      return { valid: false, workedFmt: '00h 00m', breakFmt: '00h 00m' };
+    }
+
+    const workedSec = (mInt - mEnt + (mSai - mRet)) * 60;
+    const breakSec = (mRet - mInt) * 60;
+    return {
+      valid: true,
+      workedFmt: formatSecondsToHoursMinutes(workedSec),
+      breakFmt: formatSecondsToHoursMinutes(breakSec),
+    };
+  }, [justHorarios]);
+
   // Batidas existentes na data selecionada dentro do modal de ajuste (modo self)
   const batidasNaDataModal = useMemo(() => {
     if (!espelho || !ajusteModalDate) return [];
@@ -191,19 +275,23 @@ export function EspelhoMensalPanel({
 
   const openAddAdminModal = (
     dia: EspelhoDiaItem,
-    suggestedTipo?: TipoBatida
+    suggestedTipo?: TipoBatida,
+    initialMode: 'single' | 'justified' = 'single'
   ) => {
     const tipo = suggestedTipo ?? dia.resumo.proxima_batida ?? 'entrada';
     setAdminAddDate(dia.data);
     setEditingBatida(null);
+    setAdmLaunchMode(initialMode);
     setAdmTipo(tipo);
     setAdmHora(getDefaultHoraForTipo(tipo));
     setAdmObs('');
+    setJustMotivo('');
   };
 
   const openEditAdminModal = (b: BatidaPonto) => {
     setEditingBatida(b);
     setAdminAddDate(null);
+    setAdmLaunchMode('single');
     setAdmTipo(b.tipo);
     setAdmHora(b.hora.slice(0, 5));
     setAdmObs(b.observacao || '');
@@ -239,6 +327,78 @@ export function EspelhoMensalPanel({
 
   const handleSaveAdminBatida = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Fluxo de Falta Justificada (lança automaticamente as 4 batidas do dia)
+    if (!editingBatida && admLaunchMode === 'justified') {
+      if (!adminAddDate || !espelho?.colaborador.id) return;
+
+      if (!justPreviewTotals.valid) {
+        toast.error(
+          'Os 4 horários devem estar em ordem crescente (Entrada < Intervalo < Retorno < Saída).'
+        );
+        return;
+      }
+
+      const diaExistente = espelho.dias.find((d) => d.data === adminAddDate);
+      const batidasExistentes = diaExistente?.resumo.batidas ?? [];
+
+      if (batidasExistentes.length > 0) {
+        const confirmReplace = window.confirm(
+          `O dia ${formatDateBr(adminAddDate)} já possui ${
+            batidasExistentes.length
+          } batida(s). Deseja substituí-las pelas 4 batidas da falta justificada?`
+        );
+        if (!confirmReplace) return;
+      }
+
+      const detalhe = justMotivo.trim();
+      const observacaoFinal = `[Falta Justificada - ${justCategoria}]${
+        detalhe ? ` ${detalhe}` : ''
+      }`.slice(0, 245);
+
+      setSavingAdm(true);
+      try {
+        // Remove batidas parciais anteriores caso o administrador tenha confirmado substituição
+        for (const oldBatida of batidasExistentes) {
+          await pontoApi.excluirBatidaAdmin(oldBatida.id);
+        }
+
+        const sequencia: { tipo: TipoBatida; hora: string }[] = [
+          { tipo: 'entrada', hora: justHorarios.entrada },
+          { tipo: 'saida_intervalo', hora: justHorarios.saida_intervalo },
+          { tipo: 'volta_intervalo', hora: justHorarios.volta_intervalo },
+          { tipo: 'saida', hora: justHorarios.saida },
+        ];
+
+        for (const item of sequencia) {
+          await pontoApi.lancarBatidaAdmin({
+            colaborador_id: espelho.colaborador.id,
+            data: adminAddDate,
+            hora: item.hora,
+            tipo: item.tipo,
+            observacao: observacaoFinal,
+          });
+        }
+
+        toast.success(
+          `Falta justificada lançada com as 4 batidas (${justPreviewTotals.workedFmt})!`
+        );
+        setAdminAddDate(null);
+        setJustMotivo('');
+        await onReload();
+      } catch (err) {
+        toast.error(
+          err instanceof Error
+            ? err.message
+            : 'Erro ao lançar as 4 batidas da falta justificada.'
+        );
+      } finally {
+        setSavingAdm(false);
+      }
+      return;
+    }
+
+    // Fluxo normal: Batida individual (adição ou edição)
     setSavingAdm(true);
     try {
       if (editingBatida) {
@@ -295,11 +455,10 @@ export function EspelhoMensalPanel({
       animate={{ opacity: 1, y: 0 }}
       className="space-y-5"
     >
-      {/* Cabeçalho + Seletor de Mês + Legenda do Calendário */}
+      {/* Cabeçalho + Seletor de Mês */}
       <EspelhoHeaderToolbar
         mode={mode}
         mes={mes}
-        isCurrentMonth={isCurrentMonth}
         hasEspelho={Boolean(espelho)}
         funcionarios={funcionarios}
         selectedColabId={selectedColabId}
@@ -308,9 +467,6 @@ export function EspelhoMensalPanel({
         onExportCsv={() => {
           if (espelho) exportarEspelhoCsv(espelho);
         }}
-        onOpenNewAjuste={
-          mode === 'self' ? () => openAjusteSelfModal() : undefined
-        }
       />
 
       {/* KPIs Mensais com Ícones e Médias */}
@@ -583,14 +739,14 @@ export function EspelhoMensalPanel({
         </Portal>
       )}
 
-      {/* Modal Administrativo: Adicionar / Editar Batida */}
+      {/* Modal Administrativo: Batida Individual OU Falta Justificada (4 Batidas) */}
       {(adminAddDate || editingBatida) && (
         <Portal>
           <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
             <motion.div
               initial={{ scale: 0.96, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5"
+              className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 max-h-[92vh] overflow-y-auto"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -600,6 +756,8 @@ export function EspelhoMensalPanel({
                   <h3 className="text-base sm:text-lg font-black text-slate-900 mt-0.5">
                     {editingBatida
                       ? 'Editar Batida Registrada'
+                      : admLaunchMode === 'justified'
+                      ? 'Lançar Falta Justificada (4 Batidas)'
                       : 'Incluir Batida Manual no Espelho'}
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
@@ -623,72 +781,221 @@ export function EspelhoMensalPanel({
                 </button>
               </div>
 
+              {/* Alternador de Modo (apenas na criação, não na edição individual) */}
+              {!editingBatida && (
+                <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-2xl">
+                  <button
+                    type="button"
+                    onClick={() => setAdmLaunchMode('single')}
+                    className={`py-2 px-3 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                      admLaunchMode === 'single'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    Batida Individual
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAdmLaunchMode('justified')}
+                    className={`py-2 px-3 rounded-xl text-xs font-black transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                      admLaunchMode === 'justified'
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <FileCheck2 className="w-3.5 h-3.5" />
+                    <span>Falta Justificada (4 Batidas)</span>
+                  </button>
+                </div>
+              )}
+
               <form onSubmit={handleSaveAdminBatida} className="space-y-4">
-                {/* Seletor Visual do Turno */}
-                <div>
-                  <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
-                    Turno da Batida
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {TIPOS_OPTIONS.map(({ tipo, icon: Icon }) => {
-                      const selected = admTipo === tipo;
-                      return (
-                        <button
-                          key={tipo}
-                          type="button"
-                          onClick={() => {
-                            setAdmTipo(tipo);
-                            if (!editingBatida) {
-                              setAdmHora(getDefaultHoraForTipo(tipo));
-                            }
-                          }}
-                          className={`flex flex-col items-start p-2.5 rounded-2xl border text-left transition-all cursor-pointer ${
-                            selected
-                              ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
-                              : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
-                          }`}
-                        >
-                          <Icon
-                            className={`w-4 h-4 ${
-                              selected ? 'text-emerald-400' : 'text-slate-400'
-                            }`}
-                          />
-                          <span className="text-[11px] font-black mt-1.5 leading-tight">
-                            {TIPO_BATIDA_LABELS[tipo]}
+                {!editingBatida && admLaunchMode === 'justified' ? (
+                  <>
+                    {/* Categoria da Falta Justificada */}
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500">
+                        Motivo do Abono
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {JUSTIFICATIVA_TIPOS.map((cat) => {
+                          const selected = justCategoria === cat;
+                          return (
+                            <button
+                              key={cat}
+                              type="button"
+                              onClick={() => setJustCategoria(cat)}
+                              className={`px-3 py-2 rounded-xl border text-xs font-black text-left transition-all cursor-pointer ${
+                                selected
+                                  ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
+                                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                              }`}
+                            >
+                              {cat}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Presets + 4 Horários da Jornada */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <label className="text-[11px] font-black uppercase tracking-wider text-slate-500">
+                          4 Batidas Automáticas do Dia
+                        </label>
+                        {justPreviewTotals.valid ? (
+                          <span className="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-[10px] font-black text-indigo-700 font-mono">
+                            Crédito: {justPreviewTotals.workedFmt} (+
+                            {justPreviewTotals.breakFmt} int.)
                           </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                        ) : (
+                          <span className="text-[10px] font-bold text-red-600">
+                            Horários fora de ordem
+                          </span>
+                        )}
+                      </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
-                      Horário
-                    </label>
-                    <input
-                      type="time"
-                      value={admHora}
-                      onChange={(e) => setAdmHora(e.target.value)}
-                      required
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs font-black font-mono text-slate-900 focus:border-slate-900 focus:outline-none"
-                    />
-                  </div>
+                      {/* Atalhos de Turno */}
+                      <div className="flex flex-wrap gap-1.5">
+                        {JORNADA_PRESETS.map((preset) => (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() =>
+                              setJustHorarios({
+                                entrada: preset.entrada,
+                                saida_intervalo: preset.saida_intervalo,
+                                volta_intervalo: preset.volta_intervalo,
+                                saida: preset.saida,
+                              })
+                            }
+                            className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-[10px] font-bold text-slate-700 transition-colors cursor-pointer"
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
 
-                  <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
-                      Observação / Auditoria
-                    </label>
-                    <input
-                      type="text"
-                      value={admObs}
-                      onChange={(e) => setAdmObs(e.target.value)}
-                      placeholder="Ex: Lançamento autorizado pela gerência..."
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 focus:border-slate-900 focus:outline-none"
-                    />
-                  </div>
-                </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {(
+                          [
+                            { key: 'entrada', label: '1. Entrada' },
+                            { key: 'saida_intervalo', label: '2. Saída Int.' },
+                            { key: 'volta_intervalo', label: '3. Volta Int.' },
+                            { key: 'saida', label: '4. Saída Final' },
+                          ] as const
+                        ).map(({ key, label }) => (
+                          <div
+                            key={key}
+                            className="rounded-2xl border border-slate-200 bg-slate-50/70 p-2.5 space-y-1"
+                          >
+                            <span className="block text-[10px] font-black text-slate-500 truncate">
+                              {label}
+                            </span>
+                            <input
+                              type="time"
+                              value={justHorarios[key]}
+                              onChange={(e) =>
+                                setJustHorarios((prev) => ({
+                                  ...prev,
+                                  [key]: e.target.value,
+                                }))
+                              }
+                              required
+                              className="w-full bg-white px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-black font-mono text-slate-900 focus:border-indigo-600 focus:outline-none"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Justificativa / Detalhamento */}
+                    <div>
+                      <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+                        Justificativa da Falta (Salva nas 4 Batidas)
+                      </label>
+                      <textarea
+                        value={justMotivo}
+                        onChange={(e) => setJustMotivo(e.target.value)}
+                        required
+                        placeholder="Ex: Apresentou atestado médico de 1 dia assinado pelo Dr. Carlos..."
+                        className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 h-20 resize-none focus:border-indigo-600 focus:outline-none"
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {/* Seletor Visual do Turno Individual */}
+                    <div>
+                      <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+                        Turno da Batida
+                      </label>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {TIPOS_OPTIONS.map(({ tipo, icon: Icon }) => {
+                          const selected = admTipo === tipo;
+                          return (
+                            <button
+                              key={tipo}
+                              type="button"
+                              onClick={() => {
+                                setAdmTipo(tipo);
+                                if (!editingBatida) {
+                                  setAdmHora(getDefaultHoraForTipo(tipo));
+                                }
+                              }}
+                              className={`flex flex-col items-start p-2.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                                selected
+                                  ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                                  : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                              }`}
+                            >
+                              <Icon
+                                className={`w-4 h-4 ${
+                                  selected
+                                    ? 'text-emerald-400'
+                                    : 'text-slate-400'
+                                }`}
+                              />
+                              <span className="text-[11px] font-black mt-1.5 leading-tight">
+                                {TIPO_BATIDA_LABELS[tipo]}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+                          Horário
+                        </label>
+                        <input
+                          type="time"
+                          value={admHora}
+                          onChange={(e) => setAdmHora(e.target.value)}
+                          required
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs font-black font-mono text-slate-900 focus:border-slate-900 focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+                          Observação / Auditoria
+                        </label>
+                        <input
+                          type="text"
+                          value={admObs}
+                          onChange={(e) => setAdmObs(e.target.value)}
+                          placeholder="Ex: Lançamento autorizado pela gerência..."
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 focus:border-slate-900 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
 
                 <div className="flex justify-end gap-2 pt-2">
                   <button
@@ -703,10 +1010,23 @@ export function EspelhoMensalPanel({
                   </button>
                   <button
                     type="submit"
-                    disabled={savingAdm}
-                    className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-black shadow-md cursor-pointer"
+                    disabled={
+                      savingAdm ||
+                      (!editingBatida &&
+                        admLaunchMode === 'justified' &&
+                        !justPreviewTotals.valid)
+                    }
+                    className={`px-5 py-2.5 rounded-xl disabled:opacity-60 text-white text-xs font-black shadow-md cursor-pointer ${
+                      !editingBatida && admLaunchMode === 'justified'
+                        ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20'
+                        : 'bg-slate-900 hover:bg-slate-800'
+                    }`}
                   >
-                    {savingAdm ? 'Salvando...' : 'Salvar no Espelho'}
+                    {savingAdm
+                      ? 'Salvando...'
+                      : !editingBatida && admLaunchMode === 'justified'
+                      ? 'Lançar 4 Batidas Abonadas'
+                      : 'Salvar no Espelho'}
                   </button>
                 </div>
               </form>
