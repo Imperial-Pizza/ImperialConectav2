@@ -16,10 +16,13 @@ import { Portal } from '@/components/ui/Portal';
 import { pontoApi } from '../../apis/pontoApi';
 import {
   TIPO_BATIDA_LABELS,
-  exportarEspelhoCsv,
   formatDateBr,
   formatSecondsToHoursMinutes,
 } from '../../utils/pontoFormatters';
+import {
+  exportarEspelhoPdf,
+  exportarEspelhoPlanilha,
+} from '../../utils/pontoExports';
 import type {
   AjustePonto,
   BatidaPonto,
@@ -464,8 +467,11 @@ export function EspelhoMensalPanel({
         selectedColabId={selectedColabId}
         onSelectColab={onSelectColab}
         onChangeMes={onChangeMes}
-        onExportCsv={() => {
-          if (espelho) exportarEspelhoCsv(espelho);
+        onExportPdf={() => {
+          if (espelho) exportarEspelhoPdf(espelho);
+        }}
+        onExportPlanilha={() => {
+          if (espelho) exportarEspelhoPlanilha(espelho);
         }}
       />
 

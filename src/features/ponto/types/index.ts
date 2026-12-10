@@ -20,6 +20,7 @@ export type StatusDiaPonto =
 export type PontoSubModule =
   | 'registrar'
   | 'meu-espelho'
+  | 'equipe'
   | 'espelho-equipe'
   | 'ajustes'
   | 'credenciais';

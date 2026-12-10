@@ -8,6 +8,7 @@ import type {
   DepartamentoResumo,
   EspelhoMensalData,
   MeuHojeData,
+  PainelEquipeData,
   PontoSubModule,
   TipoBatida,
 } from '../types';
@@ -19,6 +20,14 @@ function currentYearMonth(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+function currentIsoDate(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
+    2,
+    '0'
+  )}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export function usePonto(activeSubModule: PontoSubModule = 'registrar') {
   const [meuHoje, setMeuHoje] = useState<MeuHojeData | null>(null);
   const [loadingHoje, setLoadingHoje] = useState(true);
@@ -28,6 +37,13 @@ export function usePonto(activeSubModule: PontoSubModule = 'registrar') {
   const [meuMes, setMeuMes] = useState<string>(currentYearMonth);
   const [meuEspelho, setMeuEspelho] = useState<EspelhoMensalData | null>(null);
   const [loadingMeuEspelho, setLoadingMeuEspelho] = useState(false);
+
+  // Painel Equipe Online (ADM)
+  const [equipeDate, setEquipeDate] = useState<string>(currentIsoDate);
+  const [painelEquipe, setPainelEquipe] = useState<PainelEquipeData | null>(
+    null
+  );
+  const [loadingEquipe, setLoadingEquipe] = useState(false);
 
   // Funcionários do Auth + Espelho Geral (ADM)
   const [funcionarios, setFuncionarios] = useState<ColaboradorPonto[]>([]);
@@ -105,6 +121,20 @@ export function usePonto(activeSubModule: PontoSubModule = 'registrar') {
     [meuMes]
   );
 
+  const carregarPainelEquipe = useCallback(
+    async (dataTarget?: string, silent = false) => {
+      const dt = dataTarget ?? equipeDate;
+      if (!silent) setLoadingEquipe(true);
+      try {
+        const res = await pontoApi.obterPainelEquipe({ data: dt });
+        setPainelEquipe(res);
+      } finally {
+        if (!silent) setLoadingEquipe(false);
+      }
+    },
+    [equipeDate]
+  );
+
   const carregarFuncionarios = useCallback(
     async (silent = false) => {
       if (!silent) setLoadingFuncionarios(true);
@@ -162,6 +192,8 @@ export function usePonto(activeSubModule: PontoSubModule = 'registrar') {
       await carregarMeuHoje(true);
       if (activeSubModule === 'meu-espelho') {
         await carregarMeuEspelho(undefined, true);
+      } else if (activeSubModule === 'equipe') {
+        await carregarPainelEquipe(undefined, true);
       } else if (activeSubModule === 'espelho-equipe') {
         await carregarFuncionarios(true);
         await carregarEspelhoAdmin(undefined, undefined, true);
@@ -179,6 +211,7 @@ export function usePonto(activeSubModule: PontoSubModule = 'registrar') {
     activeSubModule,
     carregarMeuHoje,
     carregarMeuEspelho,
+    carregarPainelEquipe,
     carregarFuncionarios,
     carregarEspelhoAdmin,
     carregarAjustesAdmin,
@@ -219,6 +252,12 @@ export function usePonto(activeSubModule: PontoSubModule = 'registrar') {
     meuEspelho,
     loadingMeuEspelho,
     carregarMeuEspelho,
+
+    equipeDate,
+    setEquipeDate,
+    painelEquipe,
+    loadingEquipe,
+    carregarPainelEquipe,
 
     funcionarios,
     departamentos,

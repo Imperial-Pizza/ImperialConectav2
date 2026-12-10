@@ -261,6 +261,18 @@ export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
         ],
       },
       {
+        slug: 'ponto:equipe',
+        moduloSlug: 'ponto',
+        nome: 'Equipe Online & Presença (ADM)',
+        descricao: 'Monitoramento em tempo real dos colaboradores trabalhando, em intervalo, encerrados ou sem registro',
+        icone: 'Users',
+        acoesSuportadas: ['view'],
+        extrasSuportados: [],
+        endpoints: [
+          { method: 'GET', path: '/api/ponto/equipe', acao: 'view', servico: 'ponto' },
+        ],
+      },
+      {
         slug: 'ponto:espelho-equipe',
         moduloSlug: 'ponto',
         nome: 'Espelho de Ponto Geral (ADM)',
@@ -384,6 +396,7 @@ export function buildDefaultPermissoesForRole(
   const map: PermissoesPorPaginaMap = {};
 
   const adminOnlyPontoSlugs = [
+    'ponto:equipe',
     'ponto:espelho-equipe',
     'ponto:ajustes',
     'ponto:credenciais',

@@ -13,6 +13,7 @@ import { usePonto } from '../hooks/usePonto';
 import { PontoSidebar } from './Sidebar/PontoSidebar';
 import { MeuPontoPanel } from './MeuPonto/MeuPontoPanel';
 import { EspelhoMensalPanel } from './Espelho/EspelhoMensalPanel';
+import { EquipeOnlinePanel } from './Equipe/EquipeOnlinePanel';
 import { AjustesAdminPanel } from './Ajustes/AjustesAdminPanel';
 import { CredenciaisTotemPanel } from './Credenciais/CredenciaisTotemPanel';
 import type { PontoSubModule } from '../types';
@@ -20,12 +21,14 @@ import type { PontoSubModule } from '../types';
 const SUBMODULE_TO_SLUG: Record<PontoSubModule, string> = {
   registrar: 'ponto:registrar',
   'meu-espelho': 'ponto:meu-espelho',
+  equipe: 'ponto:equipe',
   'espelho-equipe': 'ponto:espelho-equipe',
   ajustes: 'ponto:ajustes',
   credenciais: 'ponto:credenciais',
 };
 
 const ADMIN_SUBMODULES: PontoSubModule[] = [
+  'equipe',
   'espelho-equipe',
   'ajustes',
   'credenciais',
@@ -139,6 +142,20 @@ export default function PontoView() {
                 mes={ponto.meuMes}
                 onChangeMes={ponto.setMeuMes}
                 onReload={() => ponto.carregarMeuEspelho()}
+              />
+            ) : activeSubModule === 'equipe' ? (
+              <EquipeOnlinePanel
+                key="equipe"
+                data={ponto.equipeDate}
+                painel={ponto.painelEquipe}
+                loading={ponto.loadingEquipe}
+                onChangeData={ponto.setEquipeDate}
+                onReload={() => ponto.carregarPainelEquipe()}
+                onOpenEspelhoColaborador={(colabId, mesAno) => {
+                  ponto.setSelectedColabId(colabId);
+                  ponto.setAdminMes(mesAno);
+                  setActiveSubModule('espelho-equipe');
+                }}
               />
             ) : activeSubModule === 'espelho-equipe' ? (
               <EspelhoMensalPanel

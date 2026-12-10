@@ -6,10 +6,10 @@ import {
   CalendarClock,
   ChevronLeft,
   ChevronRight,
-  Download,
   Users,
 } from 'lucide-react';
 import { CustomSelect } from '@/components/ui/CustomSelect';
+import { PontoExportMenu } from '../shared/PontoExportMenu';
 import type { ColaboradorPonto } from '../../types';
 
 interface EspelhoHeaderToolbarProps {
@@ -20,7 +20,8 @@ interface EspelhoHeaderToolbarProps {
   selectedColabId?: string;
   onSelectColab?: (id: string) => void;
   onChangeMes: (mes: string) => void;
-  onExportCsv: () => void;
+  onExportPdf: () => void;
+  onExportPlanilha: () => void;
 }
 
 const MESES_PT = [
@@ -62,7 +63,8 @@ export function EspelhoHeaderToolbar({
   selectedColabId = '',
   onSelectColab,
   onChangeMes,
-  onExportCsv,
+  onExportPdf,
+  onExportPlanilha,
 }: EspelhoHeaderToolbarProps) {
   const monthInputRef = useRef<HTMLInputElement>(null);
 
@@ -159,15 +161,10 @@ export function EspelhoHeaderToolbar({
           </div>
 
           {hasEspelho && (
-            <button
-              type="button"
-              onClick={onExportCsv}
-              title="Baixar espelho mensal em planilha CSV"
-              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs transition-all cursor-pointer shrink-0"
-            >
-              <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span>Exportar CSV</span>
-            </button>
+            <PontoExportMenu
+              onExportPdf={onExportPdf}
+              onExportPlanilha={onExportPlanilha}
+            />
           )}
         </div>
       </div>

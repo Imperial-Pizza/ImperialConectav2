@@ -9,6 +9,7 @@ import {
   Fingerprint,
   QrCode,
   Tablet,
+  Users,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { PontoSubModule } from '../../types';
@@ -42,6 +43,14 @@ const ITEMS: {
     mobileLabel: 'Espelho',
     icon: CalendarClock,
     activeIconColor: 'text-amber-400',
+  },
+  {
+    id: 'equipe',
+    label: 'Equipe Online (ADM)',
+    mobileLabel: 'Equipe',
+    icon: Users,
+    activeIconColor: 'text-emerald-400',
+    adminOnly: true,
   },
   {
     id: 'espelho-equipe',
