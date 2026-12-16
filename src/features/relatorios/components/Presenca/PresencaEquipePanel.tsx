@@ -29,23 +29,12 @@ import {
   TIPO_BATIDA_SHORT,
   formatDateBr,
 } from '@/features/ponto/utils/pontoFormatters';
-import {
-  exportarEquipePdf,
-  exportarEquipePlanilha,
-} from '@/features/ponto/utils/pontoExports';
-import { PontoExportMenu } from '@/features/ponto/components/shared/PontoExportMenu';
 import type {
   BatidaPonto,
   EquipeMembroDia,
   PainelEquipeData,
   StatusDiaPonto,
 } from '@/features/ponto/types';
-
-type PresencaFilter =
-  | 'todos'
-  | 'trabalhando'
-  | 'em_intervalo'
-  | 'encerrado';
 
 type PresencaViewMode = 'cards' | 'list';
 
@@ -97,7 +86,6 @@ export function PresencaEquipePanel() {
 
   const [search, setSearch] = useState('');
   const [depFilter, setDepFilter] = useState('TODOS');
-  const [statusFilter, setStatusFilter] = useState<PresencaFilter>('todos');
   const [viewMode, setViewMode] = useState<PresencaViewMode>('cards');
 
   const carregarPresenca = useCallback(
@@ -148,10 +136,18 @@ export function PresencaEquipePanel() {
     [painel?.equipe]
   );
 
+  // Filtra pelo departamento selecionado para que os KPIs e contadores reflitam o setor
+  const equipePorSetor = useMemo<EquipeMembroDia[]>(() => {
+    if (depFilter === 'TODOS') return equipeCompleta;
+    return equipeCompleta.filter(
+      (item) => item.colaborador.departamento_id === depFilter
+    );
+  }, [equipeCompleta, depFilter]);
+
   // Exibe apenas colaboradores que registraram pelo menos uma batida na data
   const equipeComBatida = useMemo<EquipeMembroDia[]>(
-    () => equipeCompleta.filter((item) => item.resumo_dia.batidas.length > 0),
-    [equipeCompleta]
+    () => equipePorSetor.filter((item) => item.resumo_dia.batidas.length > 0),
+    [equipePorSetor]
   );
 
   const counts = useMemo(() => {
@@ -166,7 +162,7 @@ export function PresencaEquipePanel() {
       else if (st === 'encerrado') encerrado++;
     }
 
-    const totalEquipe = equipeCompleta.length;
+    const totalEquipe = equipePorSetor.length;
     const presentes = equipeComBatida.length;
     const taxaPresenca =
       totalEquipe > 0 ? Math.round((presentes / totalEquipe) * 100) : 0;
@@ -179,7 +175,7 @@ export function PresencaEquipePanel() {
       encerrado,
       taxaPresenca,
     };
-  }, [equipeCompleta.length, equipeComBatida]);
+  }, [equipePorSetor.length, equipeComBatida]);
 
   const depOptions = useMemo(() => {
     const deps = painel?.departamentos ?? [];
@@ -200,10 +196,6 @@ export function PresencaEquipePanel() {
         ) {
           return false;
         }
-        const st = item.resumo_dia.status_dia;
-        if (statusFilter !== 'todos' && st !== statusFilter) {
-          return false;
-        }
         if (!q) return true;
 
         return [
@@ -221,14 +213,7 @@ export function PresencaEquipePanel() {
             STATUS_PRIORITY[b.resumo_dia.status_dia] ||
           a.colaborador.nome.localeCompare(b.colaborador.nome, 'pt-BR')
       );
-  }, [equipeComBatida, depFilter, statusFilter, search]);
-
-  const statusTabs: { id: PresencaFilter; label: string; count: number }[] = [
-    { id: 'todos', label: 'Todos', count: counts.presentes },
-    { id: 'trabalhando', label: 'Trabalhando', count: counts.trabalhando },
-    { id: 'em_intervalo', label: 'Em intervalo', count: counts.intervalo },
-    { id: 'encerrado', label: 'Encerrado', count: counts.encerrado },
-  ];
+  }, [equipeComBatida, depFilter, search]);
 
   return (
     <motion.div
@@ -322,12 +307,6 @@ export function PresencaEquipePanel() {
                 Hoje
               </button>
             )}
-
-            <PontoExportMenu
-              disabled={loading || filteredList.length === 0}
-              onExportPlanilha={() => exportarEquipePlanilha(data, filteredList)}
-              onExportPdf={() => exportarEquipePdf(data, filteredList)}
-            />
           </div>
         </div>
 
@@ -403,130 +382,6 @@ export function PresencaEquipePanel() {
             </button>
           </div>
         </div>
-      </div>
-
-      {/* KPIs do Dia */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-gradient-to-br from-emerald-50/80 via-white to-white border border-emerald-200/80 rounded-3xl p-5 shadow-xs flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-emerald-800">
-              Presentes no Dia
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-              <UserCheck className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="space-y-2">
-            <div className="flex items-baseline justify-between">
-              <p className="text-2xl font-black text-emerald-700 tabular-nums">
-                {counts.presentes}
-              </p>
-              <span className="text-xs font-black text-emerald-700 tabular-nums">
-                {counts.taxaPresenca}%
-              </span>
-            </div>
-            <div className="w-full h-1.5 rounded-full bg-emerald-100 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                style={{ width: `${counts.taxaPresenca}%` }}
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-xs flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">
-              Trabalhando Agora
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <Users className="w-4 h-4" />
-            </div>
-          </div>
-          <div>
-            <p className="text-2xl font-black text-slate-900 tabular-nums">
-              {counts.trabalhando}
-            </p>
-            <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-              Em atividade no momento
-            </p>
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-xs flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">
-              Em Intervalo
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-              <Coffee className="w-4 h-4" />
-            </div>
-          </div>
-          <div>
-            <p className="text-2xl font-black text-slate-900 tabular-nums">
-              {counts.intervalo}
-            </p>
-            <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-              Pausa de refeição / descanso
-            </p>
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-xs flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">
-              Jornada Encerrada
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
-              <CheckCircle2 className="w-4 h-4" />
-            </div>
-          </div>
-          <div>
-            <p className="text-2xl font-black text-slate-900 tabular-nums">
-              {counts.encerrado}
-            </p>
-            <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-              Turno finalizado no dia
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Filtros de Status + Contador */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {statusTabs.map((tab) => {
-            const active = statusFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setStatusFilter(tab.id)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer border ${
-                  active
-                    ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                    : 'bg-white text-slate-600 border-slate-200/90 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums ${
-                    active
-                      ? 'bg-white/20 text-white'
-                      : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <span className="text-[11px] font-semibold text-slate-500 shrink-0">
-          Exibindo <strong className="text-slate-800">{filteredList.length}</strong> de{' '}
-          <strong className="text-slate-800">{counts.presentes}</strong> presentes
-        </span>
       </div>
 
       {/* Conteúdo: Cards ou Lista */}
