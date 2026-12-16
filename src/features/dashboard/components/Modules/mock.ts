@@ -70,7 +70,8 @@ export const modules: DashboardModule[] = [
     desc: 'Indicadores gerenciais e métricas avançadas',
     icon: BarChart3,
     color: 'from-purple-600 to-pink-600',
-    available: false,
+    available: true,
+    href: '/relatorios',
   },
   {
     id: 'logs',
