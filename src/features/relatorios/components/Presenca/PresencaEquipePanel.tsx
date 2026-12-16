@@ -1,13 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Building2,
   Calendar,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   Coffee,
   LayoutGrid,
@@ -35,6 +33,9 @@ import type {
   PainelEquipeData,
   StatusDiaPonto,
 } from '@/features/ponto/types';
+import type { CmvPeriodoTipo } from '@/features/estoque/types';
+import { CmvDateRangePicker } from '../Cmv/CmvDateRangePicker';
+import { obterLimitesDoMes } from '../../hooks/useCmv';
 
 type PresencaViewMode = 'cards' | 'list';
 
@@ -77,9 +78,35 @@ function getInitials(nome: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+function calcularIntervaloPreset(tipo: CmvPeriodoTipo): {
+  inicio: string;
+  fim: string;
+} {
+  const hoje = getTodayIso();
+  switch (tipo) {
+    case 'diario':
+      return { inicio: hoje, fim: hoje };
+    case 'semanal':
+      return { inicio: shiftIsoDate(hoje, -6), fim: hoje };
+    case 'quinzenal':
+      return { inicio: shiftIsoDate(hoje, -14), fim: hoje };
+    case 'mensal':
+      return { inicio: shiftIsoDate(hoje, -29), fim: hoje };
+    case 'trimestral':
+      return { inicio: shiftIsoDate(hoje, -89), fim: hoje };
+    case 'anual':
+      return { inicio: shiftIsoDate(hoje, -364), fim: hoje };
+    default:
+      return { inicio: hoje, fim: hoje };
+  }
+}
+
 export function PresencaEquipePanel() {
-  const dateInputRef = useRef<HTMLInputElement>(null);
-  const [data, setData] = useState<string>(getTodayIso);
+  const [periodo, setPeriodo] = useState<CmvPeriodoTipo>('diario');
+  const [dataInicio, setDataInicio] = useState<string>(getTodayIso);
+  const [dataFim, setDataFim] = useState<string>(getTodayIso);
+  const [mesReferencia, setMesReferencia] = useState<string>('');
+
   const [painel, setPainel] = useState<PainelEquipeData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -89,13 +116,17 @@ export function PresencaEquipePanel() {
   const [viewMode, setViewMode] = useState<PresencaViewMode>('cards');
 
   const carregarPresenca = useCallback(
-    async (targetDate: string, silent = false) => {
+    async (ini: string, fim: string, silent = false) => {
       if (!silent) {
         setLoading(true);
         setError(null);
       }
       try {
-        const res = await pontoApi.obterPainelEquipe({ data: targetDate });
+        const res = await pontoApi.obterPainelEquipe({
+          data: ini,
+          data_inicio: ini,
+          data_fim: fim,
+        });
         setPainel(res);
         setError(null);
       } catch (err) {
@@ -116,66 +147,67 @@ export function PresencaEquipePanel() {
     []
   );
 
-  const isToday = data === getTodayIso();
+  const hojeIso = getTodayIso();
+  const isToday = dataInicio === hojeIso && dataFim === hojeIso;
+  const isMultiDay = dataInicio !== dataFim;
 
   useAutoRefresh(
-    () => carregarPresenca(data, true),
+    () => carregarPresenca(dataInicio, dataFim, true),
     {
       intervalMs: 5_000,
-      enabled: isToday,
+      enabled: dataFim === hojeIso,
       immediate: false,
     }
   );
 
   useEffect(() => {
-    void carregarPresenca(data, false);
-  }, [data, carregarPresenca]);
+    void carregarPresenca(dataInicio, dataFim, false);
+  }, [dataInicio, dataFim, carregarPresenca]);
+
+  const handleSelectPreset = useCallback((tipo: CmvPeriodoTipo) => {
+    const { inicio, fim } = calcularIntervaloPreset(tipo);
+    setPeriodo(tipo);
+    setMesReferencia('');
+    setDataInicio(inicio);
+    setDataFim(fim);
+  }, []);
+
+  const handleSelectMes = useCallback((anoMes: string) => {
+    const limites = obterLimitesDoMes(anoMes);
+    setPeriodo('personalizado');
+    setMesReferencia(anoMes);
+    setDataInicio(limites.inicio);
+    setDataFim(limites.fim);
+  }, []);
+
+  const handleNavegarMes = useCallback(
+    (delta: number) => {
+      const base = mesReferencia || dataFim.slice(0, 7);
+      const [anoStr, mesStr] = base.split('-');
+      const ref = new Date(Number(anoStr), Number(mesStr) - 1 + delta, 1);
+      const novoAnoMes = `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, '0')}`;
+      handleSelectMes(novoAnoMes);
+    },
+    [mesReferencia, dataFim, handleSelectMes]
+  );
+
+  const handleApplyRange = useCallback((inicio: string, fim: string) => {
+    setPeriodo('personalizado');
+    setMesReferencia('');
+    setDataInicio(inicio);
+    setDataFim(fim);
+  }, []);
 
   const equipeCompleta = useMemo<EquipeMembroDia[]>(
     () => painel?.equipe ?? [],
     [painel?.equipe]
   );
 
-  // Filtra pelo departamento selecionado para que os KPIs e contadores reflitam o setor
-  const equipePorSetor = useMemo<EquipeMembroDia[]>(() => {
-    if (depFilter === 'TODOS') return equipeCompleta;
-    return equipeCompleta.filter(
-      (item) => item.colaborador.departamento_id === depFilter
-    );
-  }, [equipeCompleta, depFilter]);
-
-  // Exibe apenas colaboradores que registraram pelo menos uma batida na data
+  // Exibe apenas colaboradores que registraram pelo menos uma batida no período
   const equipeComBatida = useMemo<EquipeMembroDia[]>(
-    () => equipePorSetor.filter((item) => item.resumo_dia.batidas.length > 0),
-    [equipePorSetor]
+    () => equipeCompleta.filter((item) => item.resumo_dia.batidas.length > 0),
+    [equipeCompleta]
   );
-
-  const counts = useMemo(() => {
-    let trabalhando = 0;
-    let intervalo = 0;
-    let encerrado = 0;
-
-    for (const item of equipeComBatida) {
-      const st = item.resumo_dia.status_dia;
-      if (st === 'trabalhando') trabalhando++;
-      else if (st === 'em_intervalo') intervalo++;
-      else if (st === 'encerrado') encerrado++;
-    }
-
-    const totalEquipe = equipePorSetor.length;
-    const presentes = equipeComBatida.length;
-    const taxaPresenca =
-      totalEquipe > 0 ? Math.round((presentes / totalEquipe) * 100) : 0;
-
-    return {
-      totalEquipe,
-      presentes,
-      trabalhando,
-      intervalo,
-      encerrado,
-      taxaPresenca,
-    };
-  }, [equipePorSetor.length, equipeComBatida]);
 
   const depOptions = useMemo(() => {
     const deps = painel?.departamentos ?? [];
@@ -247,66 +279,33 @@ export function PresencaEquipePanel() {
                       isToday ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
                     }`}
                   />
-                  {isToday ? 'Ao vivo · Hoje' : formatDateBr(data)}
+                  {isToday
+                    ? 'Ao vivo · Hoje'
+                    : isMultiDay
+                    ? `${formatDateBr(dataInicio)} – ${formatDateBr(dataFim)}`
+                    : formatDateBr(dataInicio)}
                 </span>
               </div>
               <p className="text-xs text-slate-500 font-medium mt-0.5">
-                Visão consolidada de comparecimento, batidas registradas e carga horária do dia
+                Visão consolidada de comparecimento, batidas registradas e carga horária do período
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center bg-slate-50 border border-slate-200/90 rounded-2xl p-1 shadow-2xs">
-              <button
-                type="button"
-                onClick={() => setData((prev) => shiftIsoDate(prev, -1))}
-                title="Dia anterior"
-                aria-label="Dia anterior"
-                className="p-2 rounded-xl text-slate-600 hover:bg-white hover:text-slate-900 hover:shadow-2xs transition-all cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => dateInputRef.current?.showPicker?.()}
-                className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-bold text-slate-800 hover:text-slate-950 cursor-pointer"
-              >
-                <Calendar className="w-3.5 h-3.5 text-red-600" />
-                <span className="tabular-nums">{formatDateBr(data)}</span>
-              </button>
-              <input
-                ref={dateInputRef}
-                type="date"
-                value={data}
-                onChange={(e) => {
-                  if (e.target.value) setData(e.target.value);
-                }}
-                aria-label="Selecionar data"
-                className="sr-only"
-              />
-
-              <button
-                type="button"
-                onClick={() => setData((prev) => shiftIsoDate(prev, 1))}
-                title="Próximo dia"
-                aria-label="Próximo dia"
-                className="p-2 rounded-xl text-slate-600 hover:bg-white hover:text-slate-900 hover:shadow-2xs transition-all cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-
-            {!isToday && (
-              <button
-                type="button"
-                onClick={() => setData(getTodayIso())}
-                className="px-3.5 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200/80 text-xs font-bold text-slate-700 transition-colors cursor-pointer"
-              >
-                Hoje
-              </button>
-            )}
+            <CmvDateRangePicker
+              periodo={periodo}
+              dataInicio={dataInicio}
+              dataFim={dataFim}
+              mesReferencia={mesReferencia}
+              valoresDataInicio={dataInicio}
+              valoresDataFim={dataFim}
+              onSelectPreset={handleSelectPreset}
+              onSelectMes={handleSelectMes}
+              onNavegarMes={handleNavegarMes}
+              onApplyRange={handleApplyRange}
+              apenasHoje
+            />
           </div>
         </div>
 
@@ -399,7 +398,7 @@ export function PresencaEquipePanel() {
           <p className="text-sm font-bold text-red-700">{error}</p>
           <button
             type="button"
-            onClick={() => carregarPresenca(data)}
+            onClick={() => carregarPresenca(dataInicio, dataFim)}
             className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-all cursor-pointer"
           >
             Tentar novamente
@@ -508,8 +507,8 @@ export function PresencaEquipePanel() {
                   </div>
                 </div>
 
-                {/* Rodapé: Horas Trabalhadas e Intervalo */}
-                <div className="grid grid-cols-2 gap-2 pt-3 border-t border-slate-100">
+                {/* Rodapé: Horas Trabalhadas, Intervalo e Dias no Mês */}
+                <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100">
                   <div className="rounded-xl bg-slate-50/70 px-3 py-2">
                     <span className="text-[10px] font-bold text-slate-400 block">
                       Trabalhado
@@ -529,6 +528,16 @@ export function PresencaEquipePanel() {
                       {resumo_dia.intervalo_fmt || '00:00'}
                     </span>
                   </div>
+
+                  <div className="rounded-xl bg-slate-50/70 px-3 py-2">
+                    <span className="text-[10px] font-bold text-slate-400 block">
+                      {isMultiDay ? 'Dias (Período)' : 'Dias (Mês)'}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-mono text-xs font-black text-slate-800 mt-0.5">
+                      <Calendar className="w-3 h-3 text-red-500" />
+                      {item.dias_trabalhados_mes ?? 0}d
+                    </span>
+                  </div>
                 </div>
               </article>
             );
@@ -545,7 +554,10 @@ export function PresencaEquipePanel() {
                   <th className="py-3.5 px-4">Status do Dia</th>
                   <th className="py-3.5 px-4">Batidas</th>
                   <th className="py-3.5 px-4 text-right">Trabalhado</th>
-                  <th className="py-3.5 px-5 text-right">Intervalo</th>
+                  <th className="py-3.5 px-4 text-right">Intervalo</th>
+                  <th className="py-3.5 px-5 text-right">
+                    {isMultiDay ? 'Dias (Período)' : 'Dias (Mês)'}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
@@ -638,8 +650,12 @@ export function PresencaEquipePanel() {
                         {resumo_dia.horas_trabalhadas_fmt || '00:00'}
                       </td>
 
-                      <td className="py-3.5 px-5 text-right font-mono text-slate-600 tabular-nums">
+                      <td className="py-3.5 px-4 text-right font-mono text-slate-600 tabular-nums">
                         {resumo_dia.intervalo_fmt || '00:00'}
+                      </td>
+
+                      <td className="py-3.5 px-5 text-right font-mono font-black text-slate-800 tabular-nums">
+                        {item.dias_trabalhados_mes ?? 0}d
                       </td>
                     </tr>
                   );

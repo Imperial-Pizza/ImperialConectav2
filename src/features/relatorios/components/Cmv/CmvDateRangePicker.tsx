@@ -102,6 +102,7 @@ interface CmvDateRangePickerProps {
   onSelectMes: (anoMes: string) => void;
   onNavegarMes: (delta: number) => void;
   onApplyRange: (inicio: string, fim: string) => void;
+  apenasHoje?: boolean;
 }
 
 export function CmvDateRangePicker({
@@ -115,6 +116,7 @@ export function CmvDateRangePicker({
   onSelectMes,
   onNavegarMes,
   onApplyRange,
+  apenasHoje = false,
 }: CmvDateRangePickerProps) {
   const [open, setOpen] = useState(false);
   const [aba, setAba] = useState<'calendario' | 'meses'>('calendario');
@@ -411,14 +413,16 @@ export function CmvDateRangePicker({
                   </p>
                   <div className="grid grid-cols-2 sm:grid-cols-1 gap-0.5">
                     {(
-                      [
-                        { tipo: 'diario', label: 'Hoje' },
-                        { tipo: 'semanal', label: 'Últimos 7 dias' },
-                        { tipo: 'quinzenal', label: 'Últimos 15 dias' },
-                        { tipo: 'mensal', label: 'Últimos 30 dias' },
-                        { tipo: 'trimestral', label: 'Trimestre' },
-                        { tipo: 'anual', label: 'Últimos 12 meses' },
-                      ] as const
+                      apenasHoje
+                        ? ([{ tipo: 'diario', label: 'Hoje' }] as const)
+                        : ([
+                            { tipo: 'diario', label: 'Hoje' },
+                            { tipo: 'semanal', label: 'Últimos 7 dias' },
+                            { tipo: 'quinzenal', label: 'Últimos 15 dias' },
+                            { tipo: 'mensal', label: 'Últimos 30 dias' },
+                            { tipo: 'trimestral', label: 'Trimestre' },
+                            { tipo: 'anual', label: 'Últimos 12 meses' },
+                          ] as const)
                     ).map((j) => (
                       <button
                         key={j.tipo}

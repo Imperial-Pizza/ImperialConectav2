@@ -171,11 +171,16 @@ export const pontoApi = {
 
   obterPainelEquipe: async (params?: {
     data?: string;
+    data_inicio?: string;
+    data_fim?: string;
     departamento?: string;
     search?: string;
   }): Promise<PainelEquipeData> => {
     const url = new URL(`${PONTO_API_URL}/ponto/equipe`);
     if (params?.data) url.searchParams.set('data', params.data);
+    if (params?.data_inicio)
+      url.searchParams.set('data_inicio', params.data_inicio);
+    if (params?.data_fim) url.searchParams.set('data_fim', params.data_fim);
     if (params?.departamento)
       url.searchParams.set('departamento', params.departamento);
     if (params?.search) url.searchParams.set('search', params.search);

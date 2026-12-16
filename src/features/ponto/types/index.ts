@@ -109,6 +109,7 @@ export interface EquipeKpis {
 export interface EquipeMembroDia {
   colaborador: ColaboradorPonto;
   resumo_dia: ResumoDiaPonto;
+  dias_trabalhados_mes?: number;
 }
 
 export interface PainelEquipeData {
