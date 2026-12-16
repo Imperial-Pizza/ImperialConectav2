@@ -1,9 +1,9 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { BarChart3 } from 'lucide-react';
-import toast from 'react-hot-toast';
 
 import { RelatoriosToolbar } from './RelatoriosToolbar';
 import { RelatoriosCards } from './RelatoriosCards';
@@ -11,58 +11,18 @@ import type { RelatorioCatalogoItem } from '../types';
 
 const RELATORIOS_INICIAIS: RelatorioCatalogoItem[] = [
   {
-    id: 'estoque-posicao',
-    codigo: 'REL-EST-01',
-    titulo: 'Posição de Estoque',
-    categoria: 'Estoque',
-    descricao:
-      'Consolidado de insumos ativos, itens críticos abaixo do mínimo e valor total em estoque.',
-    tags: ['Insumos', 'Críticos', 'Valoração'],
-    disponivelEmBreve: true,
-  },
-  {
-    id: 'estoque-movimentacoes',
-    codigo: 'REL-EST-02',
-    titulo: 'Movimentações de Estoque',
-    categoria: 'Estoque',
-    descricao:
-      'Histórico de entradas, saídas e ajustes manuais de insumos por período e responsável.',
-    tags: ['Entradas', 'Saídas', 'Período'],
-    disponivelEmBreve: true,
-  },
-  {
     id: 'cmv-apuracao',
     codigo: 'REL-CMV-01',
     titulo: 'Apuração de CMV',
     categoria: 'Financeiro',
     descricao:
-      'Comparativo de fechamentos de CMV, balanços de inventário e evolução de custos.',
-    tags: ['CMV', 'Balanço', 'Fechamentos'],
-    disponivelEmBreve: true,
-  },
-  {
-    id: 'ponto-jornada',
-    codigo: 'REL-PNT-01',
-    titulo: 'Jornada e Batida de Ponto',
-    categoria: 'Ponto',
-    descricao:
-      'Resumo de horas trabalhadas, atrasos, faltas e solicitações de ajuste da equipe.',
-    tags: ['Horas', 'Espelho', 'Ajustes'],
-    disponivelEmBreve: true,
-  },
-  {
-    id: 'departamentos-equipe',
-    codigo: 'REL-DEP-01',
-    titulo: 'Equipe por Departamento',
-    categoria: 'Departamentos',
-    descricao:
-      'Distribuição de colaboradores, gestores responsáveis e centros de custo ativos.',
-    tags: ['Setores', 'Colaboradores', 'Centros de Custo'],
-    disponivelEmBreve: true,
+      'Cálculo de CMV Global, DRE operacional, apuração consolidada do período e margem de contribuição.',
+    tags: ['CMV'],
   },
 ];
 
 export function RelatoriosPanel() {
+  const router = useRouter();
   const [search, setSearch] = useState('');
 
   const filteredItems = useMemo(() => {
@@ -78,10 +38,9 @@ export function RelatoriosPanel() {
   }, [search]);
 
   const handleSelectRelatorio = (item: RelatorioCatalogoItem) => {
-    toast(
-      `${item.titulo}: integração com os dados da API será conectada na próxima etapa.`,
-      { icon: '📊' }
-    );
+    if (item.id === 'cmv-apuracao') {
+      router.push('/relatorios/cmv');
+    }
   };
 
   return (

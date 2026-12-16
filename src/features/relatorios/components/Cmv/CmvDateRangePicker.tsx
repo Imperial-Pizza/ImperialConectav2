@@ -11,7 +11,7 @@ import {
   Check,
 } from 'lucide-react';
 import { obterLimitesDoMes } from '../../hooks/useCmv';
-import type { CmvPeriodoTipo } from '../../types';
+import type { CmvPeriodoTipo } from '@/features/estoque/types';
 
 const MESES_NOMES = [
   'Janeiro',

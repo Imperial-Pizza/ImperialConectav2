@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { estoqueApi } from '../apis/estoqueApi';
+import { estoqueApi } from '@/features/estoque/apis/estoqueApi';
 import {
   calcularCmv,
   CMV_INICIAL,
   CMV_PERIODOS_CONFIG,
   CMV_VALORES_ZERADOS,
-} from '../services/estoqueService';
-import type { CmvOrigemDados, CmvPeriodoTipo, CmvValores, Insumo } from '../types';
+} from '@/features/estoque/services/estoqueService';
+import type { CmvOrigemDados, CmvPeriodoTipo, CmvValores, Insumo } from '@/features/estoque/types';
 
 const MESES_NOMES = [
   'Janeiro',

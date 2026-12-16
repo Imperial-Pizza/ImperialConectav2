@@ -21,11 +21,11 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-import { formatCurrency, formatPercent } from '../../utils/format';
-import { META_CMV } from '../../utils/constants';
+import { formatCurrency, formatPercent } from '@/features/estoque/utils/format';
+import { META_CMV } from '@/features/estoque/utils/constants';
 import { type UseCmvReturn } from '../../hooks/useCmv';
 import { CmvDateRangePicker, formatarDataLegivel } from './CmvDateRangePicker';
-import type { UseEstoqueReturn } from '../../hooks/useEstoque';
+import type { UseEstoqueReturn } from '@/features/estoque/hooks/useEstoque';
 
 interface CmvPanelProps {
   cmv: UseCmvReturn;

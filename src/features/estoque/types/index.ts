@@ -1,4 +1,4 @@
-export type EstoqueSubModule = 'estoque' | 'produtos-pesados' | 'fornecedores' | 'balanco' | 'cmv';
+export type EstoqueSubModule = 'estoque' | 'produtos-pesados' | 'fornecedores' | 'balanco';
 
 export type EstoqueViewMode = 'table' | 'cards';
 
