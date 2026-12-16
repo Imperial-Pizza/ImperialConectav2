@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useAutoRefresh } from '@/lib/hooks/useAutoRefresh';
 import { pontoApi } from '../apis/pontoApi';
 import type {
   AjustePonto,
@@ -63,7 +64,6 @@ export function usePonto(activeSubModule: PontoSubModule = 'registrar') {
   const [ajustesAdmin, setAjustesAdmin] = useState<AjustePonto[]>([]);
   const [loadingAjustes, setLoadingAjustes] = useState(false);
 
-  const inFlightRef = useRef(false);
 
   const carregarMeuHoje = useCallback(
     async (silent = false) => {
@@ -186,26 +186,18 @@ export function usePonto(activeSubModule: PontoSubModule = 'registrar') {
 
   // Atualização silenciosa em tempo real (a cada 4s e ao focar a janela)
   const silentRealtimeTick = useCallback(async () => {
-    if (inFlightRef.current) return;
-    inFlightRef.current = true;
-    try {
-      await carregarMeuHoje(true);
-      if (activeSubModule === 'meu-espelho') {
-        await carregarMeuEspelho(undefined, true);
-      } else if (activeSubModule === 'equipe') {
-        await carregarPainelEquipe(undefined, true);
-      } else if (activeSubModule === 'espelho-equipe') {
-        await carregarFuncionarios(true);
-        await carregarEspelhoAdmin(undefined, undefined, true);
-      } else if (activeSubModule === 'ajustes') {
-        await carregarAjustesAdmin(undefined, true);
-      } else if (activeSubModule === 'credenciais') {
-        await carregarFuncionarios(true);
-      }
-    } catch {
-      // Mantém estado atual em caso de oscilação momentânea
-    } finally {
-      inFlightRef.current = false;
+    await carregarMeuHoje(true);
+    if (activeSubModule === 'meu-espelho') {
+      await carregarMeuEspelho(undefined, true);
+    } else if (activeSubModule === 'equipe') {
+      await carregarPainelEquipe(undefined, true);
+    } else if (activeSubModule === 'espelho-equipe') {
+      await carregarFuncionarios(true);
+      await carregarEspelhoAdmin(undefined, undefined, true);
+    } else if (activeSubModule === 'ajustes') {
+      await carregarAjustesAdmin(undefined, true);
+    } else if (activeSubModule === 'credenciais') {
+      await carregarFuncionarios(true);
     }
   }, [
     activeSubModule,
@@ -217,28 +209,11 @@ export function usePonto(activeSubModule: PontoSubModule = 'registrar') {
     carregarAjustesAdmin,
   ]);
 
-  useEffect(() => {
-    const poll = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void silentRealtimeTick();
-      }
-    }, REALTIME_POLL_MS);
-
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') {
-        void silentRealtimeTick();
-      }
-    };
-
-    window.addEventListener('focus', onVisible);
-    document.addEventListener('visibilitychange', onVisible);
-
-    return () => {
-      window.clearInterval(poll);
-      window.removeEventListener('focus', onVisible);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [silentRealtimeTick]);
+  useAutoRefresh(silentRealtimeTick, {
+    intervalMs: REALTIME_POLL_MS,
+    enabled: true,
+    immediate: false,
+  });
 
   return {
     meuHoje,

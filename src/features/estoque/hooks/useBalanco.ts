@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useAutoRefresh } from '@/lib/hooks/useAutoRefresh';
 import { estoqueApi } from '../apis/estoqueApi';
 import type {
   FiltroBalancoStatus,
@@ -50,6 +51,12 @@ export function useBalanco(
     }
     carregarHistorico();
   }, [carregarHistorico]);
+
+  useAutoRefresh(carregarHistorico, {
+    intervalMs: 15_000,
+    enabled: true,
+    immediate: false,
+  });
 
   // Mapeia insumos para itens de balanço com cálculos instantâneos
   const itensBalanco = useMemo<ItemBalanco[]>(() => {

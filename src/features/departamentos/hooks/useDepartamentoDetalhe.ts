@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useAutoRefresh } from '@/lib/hooks/useAutoRefresh';
 import {
   fetchCatalogoModulos,
   fetchDepartamentoDetalhe,
@@ -24,31 +25,47 @@ export function useDepartamentoDetalhe(id: string) {
   const [isSavingModulos, setIsSavingModulos] = useState(false);
   const [isSyncingModulos, setIsSyncingModulos] = useState(false);
 
-  const loadData = useCallback(async () => {
-    if (!id) return;
-    setIsLoading(true);
-    setError(null);
-    try {
-      const [detail, catalogo] = await Promise.all([
-        fetchDepartamentoDetalhe(id),
-        fetchCatalogoModulos().catch(() => [] as ModuloSistema[]),
-      ]);
-      setDepartamento(detail);
-      setCatalogoModulos(catalogo);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Não foi possível carregar os dados deste departamento.'
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [id]);
+  const loadData = useCallback(
+    async (silent = false) => {
+      if (!id) return;
+      if (!silent) {
+        setIsLoading(true);
+        setError(null);
+      }
+      try {
+        const [detail, catalogo] = await Promise.all([
+          fetchDepartamentoDetalhe(id),
+          fetchCatalogoModulos().catch(() => [] as ModuloSistema[]),
+        ]);
+        setDepartamento(detail);
+        setCatalogoModulos(catalogo);
+        setError(null);
+      } catch (err) {
+        if (!silent) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Não foi possível carregar os dados deste departamento.'
+          );
+        } else {
+          throw err;
+        }
+      } finally {
+        if (!silent) setIsLoading(false);
+      }
+    },
+    [id]
+  );
 
   useEffect(() => {
-    loadData();
+    void loadData(false);
   }, [loadData]);
+
+  useAutoRefresh(() => loadData(true), {
+    intervalMs: 30_000,
+    enabled: Boolean(id) && !isSavingModulos && !isSyncingModulos,
+    immediate: false,
+  });
 
   const handleSaveModulos = useCallback(
     async (modulosSlugs: string[]) => {
@@ -88,6 +105,8 @@ export function useDepartamentoDetalhe(id: string) {
     }
   }, [id]);
 
+  const reload = useCallback(() => loadData(false), [loadData]);
+
   return {
     activeSubModule,
     setActiveSubModule,
@@ -95,7 +114,7 @@ export function useDepartamentoDetalhe(id: string) {
     catalogoModulos,
     isLoading,
     error,
-    reload: loadData,
+    reload,
     isSavingModulos,
     isSyncingModulos,
     handleSaveModulos,

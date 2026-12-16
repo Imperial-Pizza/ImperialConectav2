@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useAutoRefresh } from '@/lib/hooks/useAutoRefresh';
 import { estoqueApi } from '@/features/estoque/apis/estoqueApi';
 import {
   calcularCmv,
@@ -153,7 +154,8 @@ export function useCmv(insumos: Insumo[] = [], initial: CmvValores = CMV_INICIAL
     async (
       periodoAlvo: CmvPeriodoTipo,
       inicioCustom: string,
-      fimCustom: string
+      fimCustom: string,
+      silent = false
     ): Promise<CmvValores | null> => {
       if (periodoAlvo === 'personalizado') {
         if (!inicioCustom || !fimCustom) {
@@ -166,7 +168,7 @@ export function useCmv(insumos: Insumo[] = [], initial: CmvValores = CMV_INICIAL
         }
       }
       setErroPeriodo(null);
-      setCarregando(true);
+      if (!silent) setCarregando(true);
 
       try {
         const dados = await estoqueApi.apurarCmv(
@@ -191,10 +193,28 @@ export function useCmv(insumos: Insumo[] = [], initial: CmvValores = CMV_INICIAL
           isPeriodoPassado: Boolean(dados.isPeriodoPassado ?? dados.is_periodo_passado),
         };
       } finally {
-        setCarregando(false);
+        if (!silent) setCarregando(false);
       }
     },
     []
+  );
+
+  // Atualização automática silenciosa do CMV a cada 30s quando sincronizado ao estoque real
+  useAutoRefresh(
+    async () => {
+      const novosValores = await buscarApuracao(periodo, dataInicio, dataFim, true);
+      if (novosValores) {
+        setPeriodosValores((prev) => ({
+          ...prev,
+          [periodo]: novosValores,
+        }));
+      }
+    },
+    {
+      intervalMs: 30_000,
+      enabled: origem === 'estoque_real',
+      immediate: false,
+    }
   );
 
   // Atualiza os valores a partir do estoque real / backend sempre que houver insumos, mudar o período ou datas

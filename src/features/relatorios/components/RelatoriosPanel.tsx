@@ -19,6 +19,15 @@ const RELATORIOS_INICIAIS: RelatorioCatalogoItem[] = [
       'Cálculo de CMV Global, DRE operacional, apuração consolidada do período e margem de contribuição.',
     tags: ['CMV'],
   },
+  {
+    id: 'presenca-equipe',
+    codigo: 'REL-PNT-01',
+    titulo: 'Presença da Equipe',
+    categoria: 'Ponto',
+    descricao:
+      'Acompanhamento diário de presenças, ausências, status de jornada e horários batidos pela equipe.',
+    tags: ['Presença Diária'],
+  },
 ];
 
 export function RelatoriosPanel() {
@@ -40,6 +49,10 @@ export function RelatoriosPanel() {
   const handleSelectRelatorio = (item: RelatorioCatalogoItem) => {
     if (item.id === 'cmv-apuracao') {
       router.push('/relatorios/cmv');
+      return;
+    }
+    if (item.id === 'presenca-equipe') {
+      router.push('/relatorios/presenca');
     }
   };
 
