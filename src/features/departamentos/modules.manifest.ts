@@ -261,18 +261,6 @@ export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
         ],
       },
       {
-        slug: 'ponto:equipe',
-        moduloSlug: 'ponto',
-        nome: 'Equipe Online & Presença (ADM)',
-        descricao: 'Monitoramento em tempo real dos colaboradores trabalhando, em intervalo, encerrados ou sem registro',
-        icone: 'Users',
-        acoesSuportadas: ['view'],
-        extrasSuportados: [],
-        endpoints: [
-          { method: 'GET', path: '/api/ponto/equipe', acao: 'view', servico: 'ponto' },
-        ],
-      },
-      {
         slug: 'ponto:espelho-equipe',
         moduloSlug: 'ponto',
         nome: 'Espelho de Ponto Geral (ADM)',
@@ -315,6 +303,44 @@ export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
         endpoints: [
           { method: 'PUT', path: '/api/ponto/credenciais/{id}/pin', acao: 'regenerate_pin', servico: 'ponto' },
           { method: 'POST', path: '/api/ponto/credenciais/{id}/regenerar-qr', acao: 'regenerate_qr', servico: 'ponto' },
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'relatorios',
+    nome: 'Relatórios',
+    descricao: 'Indicadores gerenciais, apuração de CMV e presença da equipe',
+    rota: '/relatorios',
+    icone: 'BarChart3',
+    status: 'ativo',
+    ordem: 5,
+    departamentosCodigos: ['ADM-01'],
+    subpaginas: [
+      {
+        slug: 'relatorios:cmv',
+        moduloSlug: 'relatorios',
+        nome: 'Apuração de CMV',
+        descricao:
+          'Cálculo de CMV Global, DRE operacional, apuração consolidada do período e margem de contribuição',
+        icone: 'BarChart3',
+        acoesSuportadas: ['view'],
+        extrasSuportados: [{ code: 'export', label: 'Exportar Relatório' }],
+        endpoints: [
+          { method: 'GET', path: '/api/insumos', acao: 'view', servico: 'estoque' },
+        ],
+      },
+      {
+        slug: 'relatorios:presenca',
+        moduloSlug: 'relatorios',
+        nome: 'Presença da Equipe',
+        descricao:
+          'Acompanhamento diário de presenças, ausências, status de jornada e horários batidos pela equipe',
+        icone: 'Users',
+        acoesSuportadas: ['view'],
+        extrasSuportados: [{ code: 'export', label: 'Exportar Relatório' }],
+        endpoints: [
+          { method: 'GET', path: '/api/ponto/equipe', acao: 'view', servico: 'ponto' },
         ],
       },
     ],
@@ -396,7 +422,6 @@ export function buildDefaultPermissoesForRole(
   const map: PermissoesPorPaginaMap = {};
 
   const adminOnlyPontoSlugs = [
-    'ponto:equipe',
     'ponto:espelho-equipe',
     'ponto:ajustes',
     'ponto:credenciais',
