@@ -743,125 +743,213 @@ export function PresencaEquipePanel() {
           })}
         </div>
       ) : (
-        <div className="bg-white border border-slate-200/90 rounded-3xl shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/80 text-[10px] font-black uppercase tracking-wider text-slate-500">
-                  <th className="py-3.5 px-5">Colaborador</th>
-                  <th className="py-3.5 px-4">Setor</th>
-                  <th className="py-3.5 px-4">Status do Dia</th>
-                  <th className="py-3.5 px-4">Batidas</th>
-                  <th className="py-3.5 px-4 text-right">Trabalhado</th>
-                  <th className="py-3.5 px-4 text-right">Intervalo</th>
-                  <th className="py-3.5 px-5 text-right">
-                    {isMultiDay ? 'Dias (Período)' : 'Dias (Mês)'}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {filteredList.map((item) => {
-                  const { colaborador, resumo_dia } = item;
-                  const meta = STATUS_DIA_META[resumo_dia.status_dia];
-                  const justificada = hasJustificativa(resumo_dia.batidas);
-                  const initials = getInitials(colaborador.nome);
+        <div className="space-y-2.5">
+          {/* Linhas em Cards Horizontais Executivos */}
+          {filteredList.map((item) => {
+            const { colaborador, resumo_dia } = item;
+            const meta = STATUS_DIA_META[resumo_dia.status_dia];
+            const justificada = hasJustificativa(resumo_dia.batidas);
+            const initials = getInitials(colaborador.nome);
 
-                  return (
-                    <tr
-                      key={colaborador.id}
-                      className="hover:bg-slate-50/80 transition-colors"
-                    >
-                      <td className="py-3.5 px-5">
-                        <div className="flex items-center gap-3">
-                          {colaborador.foto_url ? (
-                            <img
-                              src={colaborador.foto_url}
-                              alt={colaborador.nome}
-                              className="w-9 h-9 rounded-xl object-cover border border-slate-200 shrink-0"
-                            />
-                          ) : (
-                            <div className="w-9 h-9 rounded-xl bg-slate-900 text-white font-black text-[11px] flex items-center justify-center shrink-0">
-                              {initials}
-                            </div>
-                          )}
-                          <div>
-                            <div className="font-bold text-slate-900">
-                              {colaborador.nome}
-                            </div>
-                            <div className="text-[11px] text-slate-500">
-                              {colaborador.cargo || 'Colaborador'}
-                            </div>
-                          </div>
+            const isColabDiarista =
+              colaborador.modalidade_remuneracao === 'diarista' ||
+              colaborador.tipo_contratacao?.toLowerCase() === 'diarista' ||
+              colaborador.tipo_remuneracao === 'diaria' ||
+              colaborador.tipo_remuneracao === 'horista';
+
+            const diasExibidos =
+              (isMultiDay
+                ? item.dias_trabalhados_periodo ?? item.dias_trabalhados_mes
+                : item.dias_trabalhados_mes) ?? 0;
+
+            const diasCalculoDiaria =
+              item.dias_trabalhados_periodo ??
+              (resumo_dia.batidas.length > 0 ? 1 : 0);
+
+            const valBase = Math.max(
+              0,
+              Number(colaborador.valor_remuneracao ?? 0)
+            );
+            const valTotal = isColabDiarista
+              ? diasCalculoDiaria * valBase
+              : valBase;
+
+            const accentBarClass =
+              resumo_dia.status_dia === 'trabalhando'
+                ? 'bg-emerald-500'
+                : resumo_dia.status_dia === 'em_intervalo'
+                ? 'bg-amber-400'
+                : resumo_dia.status_dia === 'encerrado'
+                ? 'bg-slate-400'
+                : 'bg-slate-200';
+
+            const cardBorderTint =
+              resumo_dia.status_dia === 'trabalhando'
+                ? 'border-emerald-200/80 hover:border-emerald-300'
+                : resumo_dia.status_dia === 'em_intervalo'
+                ? 'border-amber-200/80 hover:border-amber-300'
+                : 'border-slate-200/90 hover:border-slate-300';
+
+            return (
+              <div
+                key={colaborador.id}
+                className={`group relative overflow-hidden bg-white border ${cardBorderTint} rounded-2xl sm:rounded-3xl px-4 sm:px-6 py-4 shadow-xs hover:shadow-md transition-all`}
+              >
+                {/* Barra lateral de status */}
+                <span
+                  aria-hidden="true"
+                  className={`absolute left-0 top-3 bottom-3 w-1 rounded-r-full ${accentBarClass}`}
+                />
+
+                <div className="flex flex-col lg:grid lg:grid-cols-12 lg:items-center gap-4">
+                  {/* Coluna 1: Identidade, Vínculo e Setor */}
+                  <div className="lg:col-span-3 flex items-center gap-3.5 min-w-0">
+                    <div className="relative shrink-0">
+                      {colaborador.foto_url ? (
+                        <img
+                          src={colaborador.foto_url}
+                          alt={colaborador.nome}
+                          className="w-11 h-11 rounded-2xl object-cover border border-slate-200 shadow-2xs"
+                        />
+                      ) : (
+                        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 text-white font-black text-xs flex items-center justify-center shadow-xs">
+                          {initials}
                         </div>
-                      </td>
+                      )}
+                      <span
+                        title={meta.label}
+                        className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full ring-2 ring-white ${meta.dotClass}`}
+                      />
+                    </div>
 
-                      <td className="py-3.5 px-4">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-700 font-semibold text-[11px]">
-                          <Building2 className="w-3 h-3 text-slate-400" />
-                          {colaborador.departamento_nome || '—'}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <h3 className="text-sm font-black text-slate-900 truncate">
+                          {colaborador.nome}
+                        </h3>
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider border ${
+                            isColabDiarista
+                              ? 'bg-amber-50 text-amber-800 border-amber-200/90'
+                              : 'bg-blue-50 text-blue-700 border-blue-200/90'
+                          }`}
+                        >
+                          {isColabDiarista ? 'Diarista' : 'Fixo'}
                         </span>
-                      </td>
+                      </div>
 
-                      <td className="py-3.5 px-4">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-medium mt-0.5 truncate">
+                        <span className="truncate">
+                          {colaborador.cargo || 'Colaborador'}
+                        </span>
+                        <span className="text-slate-300">•</span>
+                        <span className="inline-flex items-center gap-1 font-bold text-slate-700 shrink-0">
+                          <Building2 className="w-3 h-3 text-slate-400" />
+                          {colaborador.departamento_nome || 'Geral'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Coluna 2: Status + Chips da Linha do Tempo de Batidas */}
+                  <div className="lg:col-span-4 flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[10px] font-black border shrink-0 ${meta.badgeClass}`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${meta.dotClass}`}
+                      />
+                      {meta.label}
+                    </span>
+
+                    {justificada && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                        <CheckCircle2 className="w-3 h-3" />
+                        Justificada
+                      </span>
+                    )}
+
+                    {resumo_dia.batidas.length === 0 ? (
+                      <span className="text-[11px] font-medium text-slate-400 italic">
+                        Sem batidas
+                      </span>
+                    ) : (
+                      <div className="inline-flex flex-wrap items-center gap-1.5 bg-slate-50/90 border border-slate-200/70 rounded-xl px-2 py-1">
+                        {resumo_dia.batidas.map((b) => (
                           <span
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[10px] font-black border ${meta.badgeClass}`}
+                            key={b.id}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border ${
+                              TIPO_BATIDA_BADGE[b.tipo]
+                            }`}
                           >
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full ${meta.dotClass}`}
-                            />
-                            {meta.label}
-                          </span>
-                          {justificada && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                              <CheckCircle2 className="w-3 h-3" />
-                              Justificada
+                            <span>{TIPO_BATIDA_SHORT[b.tipo]}</span>
+                            <span className="font-mono">
+                              {b.data_hora.slice(11, 16)}
                             </span>
-                          )}
-                        </div>
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        {resumo_dia.batidas.length === 0 ? (
-                          <span className="text-slate-400 text-[11px]">
-                            Sem marcações
                           </span>
-                        ) : (
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {resumo_dia.batidas.map((b) => (
-                              <span
-                                key={b.id}
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border ${
-                                  TIPO_BATIDA_BADGE[b.tipo]
-                                }`}
-                              >
-                                <span>{TIPO_BATIDA_SHORT[b.tipo]}</span>
-                                <span className="font-mono">
-                                  {b.data_hora.slice(11, 16)}
-                                </span>
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </td>
+                        ))}
+                      </div>
+                    )}
+                  </div>
 
-                      <td className="py-3.5 px-4 text-right font-mono font-bold text-slate-800 tabular-nums">
+                  {/* Coluna 3: Blocos de Métricas Estruturadas */}
+                  <div className="lg:col-span-5 grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                    {/* Trabalhado */}
+                    <div className="rounded-xl bg-emerald-50/45 border border-emerald-200/60 px-3 py-1.5">
+                      <span className="text-[9px] font-black uppercase tracking-wider text-emerald-700/80 block">
+                        Trabalhado
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-mono text-xs font-black text-emerald-800 tabular-nums mt-0.5">
+                        <Clock className="w-3 h-3 text-emerald-600 shrink-0" />
                         {resumo_dia.horas_trabalhadas_fmt || '00:00'}
-                      </td>
+                      </span>
+                    </div>
 
-                      <td className="py-3.5 px-4 text-right font-mono text-slate-600 tabular-nums">
+                    {/* Intervalo */}
+                    <div className="rounded-xl bg-amber-50/40 border border-amber-200/60 px-3 py-1.5">
+                      <span className="text-[9px] font-black uppercase tracking-wider text-amber-700/80 block">
+                        Intervalo
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-mono text-xs font-bold text-amber-800 tabular-nums mt-0.5">
+                        <Coffee className="w-3 h-3 text-amber-500 shrink-0" />
                         {resumo_dia.intervalo_fmt || '00:00'}
-                      </td>
+                      </span>
+                    </div>
 
-                      <td className="py-3.5 px-5 text-right font-mono font-black text-slate-800 tabular-nums">
-                        {item.dias_trabalhados_mes ?? 0}d
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                    {/* Dias */}
+                    <div className="rounded-xl bg-slate-50/90 border border-slate-200/80 px-3 py-1.5">
+                      <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 block">
+                        {isMultiDay ? 'Período' : 'No Mês'}
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-mono text-xs font-black text-slate-800 tabular-nums mt-0.5">
+                        <Calendar className="w-3 h-3 text-red-500 shrink-0" />
+                        {diasExibidos}d
+                      </span>
+                    </div>
+
+                    {/* Valor Calculado */}
+                    <div className="rounded-xl bg-slate-900 text-white px-3 py-1.5 shadow-2xs">
+                      <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 block">
+                        {isColabDiarista ? 'Diárias' : 'Salário'}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 font-mono text-xs font-black text-emerald-400 tabular-nums mt-0.5">
+                        {valBase > 0 ? (
+                          valTotal.toLocaleString('pt-BR', {
+                            style: 'currency',
+                            currency: 'BRL',
+                          })
+                        ) : (
+                          <span className="text-slate-400 font-semibold">
+                            —
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </motion.div>
