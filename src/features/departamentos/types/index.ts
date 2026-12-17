@@ -4,6 +4,20 @@ export type DepartamentoDetalheSubModule = 'colaboradores' | 'modulos';
 
 export type ModuloStatus = 'ativo' | 'em_breve' | 'desativado';
 
+export type ModalidadeRemuneracao = 'fixo' | 'diarista';
+
+export interface RemuneracaoColaboradorInfo {
+  modalidade: ModalidadeRemuneracao;
+  tipo_remuneracao: 'mensal' | 'diaria' | string;
+  valor: number;
+}
+
+export interface RemuneracaoColaboradorPayload {
+  modalidade: ModalidadeRemuneracao;
+  tipo_remuneracao: 'mensal' | 'diaria';
+  salario_base: number;
+}
+
 export type PaginaAcaoCode = 'view' | 'create' | 'edit' | 'delete';
 
 export interface ModuloPaginaExtraItem {
@@ -94,6 +108,8 @@ export interface DepartamentoColaborador {
   hasUser: boolean;
   role: string;
   active: boolean;
+  tipoContratacao?: string;
+  remuneracao?: RemuneracaoColaboradorInfo | null;
   modulos?: ModuloSistema[];
   permissoes?: PermissoesPorPaginaMap;
   dadosBancarios?: DadosBancariosColaboradorPayload | null;
@@ -122,6 +138,9 @@ export interface NovoColaboradorPayload {
   cpf?: string;
   role?: string;
   departamento_id: string;
+  tipo_contratacao?: 'clt' | 'diarista' | 'pj' | 'estagio' | 'temporario' | 'autonomo';
+  modalidade_remuneracao?: ModalidadeRemuneracao;
+  remuneracao?: RemuneracaoColaboradorPayload;
   modulos?: string[];
   paginas?: string[];
   permissoes?: PermissoesPorPaginaMap;

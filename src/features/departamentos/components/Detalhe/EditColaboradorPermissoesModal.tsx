@@ -8,6 +8,7 @@ import {
   Building2,
   Calendar,
   CreditCard,
+  DollarSign,
   Landmark,
   Loader2,
   Mail,
@@ -181,6 +182,10 @@ export function EditColaboradorPermissoesModal({
   ).length;
 
   const bank = colaborador.dadosBancarios;
+  const remun = colaborador.remuneracao;
+  const isDiarista =
+    remun?.modalidade === 'diarista' ||
+    colaborador.tipoContratacao === 'diarista';
 
   return (
     <Portal>
@@ -381,6 +386,39 @@ export function EditColaboradorPermissoesModal({
                                     colaborador.createdAt
                                   ).toLocaleDateString('pt-BR')
                                 : '—'}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Vínculo & Remuneração */}
+                      <div className="rounded-2xl border border-slate-200/90 bg-slate-50/60 p-4 space-y-3">
+                        <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                          <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>Vínculo &amp; Remuneração</span>
+                        </h3>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                            <p className="text-[10px] font-bold uppercase text-slate-400">
+                              Modalidade de Vínculo
+                            </p>
+                            <p className="text-xs font-black text-slate-900 mt-1">
+                              {isDiarista ? 'Diarista (Por Diária)' : 'Fixo (Mensalista)'}
+                            </p>
+                          </div>
+
+                          <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                            <p className="text-[10px] font-bold uppercase text-slate-400">
+                              {isDiarista ? 'Valor da Diária' : 'Valor do Salário Mensal'}
+                            </p>
+                            <p className="text-xs font-mono font-black text-emerald-700 mt-1">
+                              {remun && remun.valor > 0
+                                ? `${remun.valor.toLocaleString('pt-BR', {
+                                    style: 'currency',
+                                    currency: 'BRL',
+                                  })} ${isDiarista ? '/ dia' : '/ mês'}`
+                                : 'Não informado'}
                             </p>
                           </div>
                         </div>

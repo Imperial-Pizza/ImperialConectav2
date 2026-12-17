@@ -176,6 +176,17 @@ export function ColaboradoresPanel({
                     >
                       {pessoa.active ? 'Ativo' : 'Inativo'}
                     </span>
+
+                    {(pessoa.remuneracao?.modalidade === 'diarista' ||
+                      pessoa.tipoContratacao === 'diarista') ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-50 text-amber-700 border border-amber-200">
+                        Diarista
+                      </span>
+                    ) : pessoa.remuneracao ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-blue-50 text-blue-700 border border-blue-200">
+                        Fixo
+                      </span>
+                    ) : null}
                   </div>
 
                   <p className="text-xs text-slate-500 font-semibold truncate">

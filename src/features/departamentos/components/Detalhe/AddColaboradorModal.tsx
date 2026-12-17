@@ -7,8 +7,10 @@ import {
   ArrowRight,
   Briefcase,
   Building2,
+  CalendarDays,
   Check,
   CreditCard,
+  DollarSign,
   Eye,
   EyeOff,
   Hash,
@@ -37,6 +39,7 @@ import { criarColaboradorNoDepartamento } from '../../services/departamentosServ
 import { PermissoesChecklistEditor } from './PermissoesChecklistEditor';
 import type {
   DepartamentoDetalhe,
+  ModalidadeRemuneracao,
   ModuloPaginaItem,
   ModuloSistema,
   PermissoesPorPaginaMap,
@@ -64,7 +67,7 @@ const STEPS: { id: WizardStep; title: string; subtitle: string }[] = [
   {
     id: 2,
     title: 'Dados Bancários',
-    subtitle: 'Conta e chave PIX',
+    subtitle: 'Salário/diária, conta e PIX',
   },
   {
     id: 3,
@@ -129,6 +132,24 @@ function formatTelefoneInput(value: string): string {
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7, 11)}`;
 }
 
+function formatBrlCurrencyInput(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 11);
+  if (!digits) return '';
+  const cents = Number(digits);
+  if (!Number.isFinite(cents) || cents === 0) return '';
+  return (cents / 100).toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function parseBrlCurrencyToNumber(formatted: string): number {
+  const digits = formatted.replace(/\D/g, '');
+  if (!digits) return 0;
+  const num = Number(digits) / 100;
+  return Number.isFinite(num) ? num : 0;
+}
+
 export function AddColaboradorModal({
   open,
   departamento,
@@ -150,7 +171,10 @@ export function AddColaboradorModal({
     email.trim() !== '' || password.trim() !== '';
   const totalSteps = hasLoginCredentials ? 3 : 2;
 
-  // Etapa 2: Dados Bancários & PIX
+  // Etapa 2: Remuneração, Dados Bancários & PIX
+  const [modalidadeRemuneracao, setModalidadeRemuneracao] =
+    useState<ModalidadeRemuneracao>('fixo');
+  const [valorRemuneracao, setValorRemuneracao] = useState('');
   const [bancoNome, setBancoNome] = useState('');
   const [bancoCodigo, setBancoCodigo] = useState('');
   const [tipoConta, setTipoConta] = useState<
@@ -261,6 +285,8 @@ export function AddColaboradorModal({
     setTelefone('');
     setPassword('');
     setShowPassword(false);
+    setModalidadeRemuneracao('fixo');
+    setValorRemuneracao('');
     setBancoNome('');
     setBancoCodigo('');
     setTipoConta('corrente');
@@ -411,6 +437,7 @@ export function AddColaboradorModal({
     const cleanCargo = cargo.trim();
     const cleanTelefone = telefone.trim();
     const cleanCpf = titularCpf.replace(/\D/g, '');
+    const valorNumerico = parseBrlCurrencyToNumber(valorRemuneracao);
 
     const hasBankInfo =
       bancoNome.trim() !== '' ||
@@ -436,6 +463,14 @@ export function AddColaboradorModal({
         telefone: cleanTelefone,
         ...(cleanCpf.length === 11 ? { cpf: cleanCpf } : {}),
         departamento_id: departamento.id,
+        tipo_contratacao: modalidadeRemuneracao === 'diarista' ? 'diarista' : 'clt',
+        modalidade_remuneracao: modalidadeRemuneracao,
+        remuneracao: {
+          modalidade: modalidadeRemuneracao,
+          tipo_remuneracao:
+            modalidadeRemuneracao === 'diarista' ? 'diaria' : 'mensal',
+          salario_base: valorNumerico,
+        },
         ...(hasBankInfo
           ? {
               dados_bancarios: {
@@ -818,6 +853,98 @@ export function AddColaboradorModal({
                       transition={{ duration: 0.18 }}
                       className="space-y-4"
                     >
+                      {/* Bloco Regime (Fixo vs Diarista) + Valor do Salário / Valor da Diária */}
+                      <div className="p-4 rounded-2xl bg-blue-50/40 border border-blue-200/80 space-y-3.5">
+                        <div className="flex items-center justify-between flex-wrap gap-2">
+                          <span className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                            <DollarSign className="w-4 h-4 text-blue-600" />
+                            <span>Vínculo &amp; Remuneração</span>
+                          </span>
+                          <span className="text-[10px] font-bold text-blue-700 bg-white px-2 py-0.5 rounded-lg border border-blue-200/80">
+                            {modalidadeRemuneracao === 'fixo'
+                              ? 'Pagamento Mensal'
+                              : 'Pagamento por Diária'}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                          {/* Seletor Fixo vs Diarista */}
+                          <div className="sm:col-span-6">
+                            <span className="block text-xs font-bold text-slate-700 mb-1.5">
+                              Tipo de Vínculo
+                            </span>
+                            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-white border border-slate-200/90">
+                              <button
+                                type="button"
+                                onClick={() => setModalidadeRemuneracao('fixo')}
+                                className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                                  modalidadeRemuneracao === 'fixo'
+                                    ? 'bg-slate-900 text-white shadow-xs'
+                                    : 'text-slate-600 hover:bg-slate-100'
+                                }`}
+                              >
+                                <Briefcase className="w-3.5 h-3.5 shrink-0" />
+                                <span>Fixo</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setModalidadeRemuneracao('diarista')
+                                }
+                                className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                                  modalidadeRemuneracao === 'diarista'
+                                    ? 'bg-amber-500 text-white shadow-xs'
+                                    : 'text-slate-600 hover:bg-slate-100'
+                                }`}
+                              >
+                                <CalendarDays className="w-3.5 h-3.5 shrink-0" />
+                                <span>Diarista</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Campo dinâmico: Valor do Salário (Fixo) ou Valor da Diária (Diarista) */}
+                          <div className="sm:col-span-6">
+                            <label
+                              htmlFor="colab-remuneracao-valor"
+                              className="block text-xs font-bold text-slate-700 mb-1.5"
+                            >
+                              {modalidadeRemuneracao === 'fixo'
+                                ? 'Valor do Salário (R$)'
+                                : 'Valor da Diária (R$)'}
+                            </label>
+                            <div className="relative">
+                              <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-xs font-black text-slate-400">
+                                R$
+                              </span>
+                              <input
+                                id="colab-remuneracao-valor"
+                                type="text"
+                                inputMode="numeric"
+                                value={valorRemuneracao}
+                                onChange={(e) =>
+                                  setValorRemuneracao(
+                                    formatBrlCurrencyInput(e.target.value)
+                                  )
+                                }
+                                placeholder={
+                                  modalidadeRemuneracao === 'fixo'
+                                    ? '2.500,00'
+                                    : '120,00'
+                                }
+                                className="w-full pl-10 pr-16 py-3 rounded-2xl border border-slate-200 text-xs font-mono font-black focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/10 bg-white text-slate-900 transition-all"
+                              />
+                              <span className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-[10px] font-bold text-slate-400">
+                                {modalidadeRemuneracao === 'fixo'
+                                  ? '/mês'
+                                  : '/dia'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
                       {/* Instituição / Banco (Select) e Tipo de Conta */}
                       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                         <div className="sm:col-span-7">
