@@ -50,6 +50,11 @@ export interface ColaboradorPonto {
   departamento_id: string | null;
   departamento_nome: string;
   departamento_codigo: string;
+  chave_pix?: string | null;
+  tipo_chave_pix?: string | null;
+  modalidade_remuneracao?: 'fixo' | 'diarista';
+  tipo_remuneracao?: string;
+  valor_remuneracao?: number;
   credencial?: CredencialTotem | null;
 }
 
@@ -109,6 +114,7 @@ export interface EquipeMembroDia {
   colaborador: ColaboradorPonto;
   resumo_dia: ResumoDiaPonto;
   dias_trabalhados_mes?: number;
+  dias_trabalhados_periodo?: number;
 }
 
 export interface PainelEquipeData {

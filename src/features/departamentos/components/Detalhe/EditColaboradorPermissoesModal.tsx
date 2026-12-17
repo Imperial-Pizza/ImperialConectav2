@@ -7,11 +7,14 @@ import {
   Briefcase,
   Building2,
   Calendar,
+  CalendarDays,
+  Check,
   CreditCard,
   DollarSign,
   Landmark,
   Loader2,
   Mail,
+  Pencil,
   Phone,
   QrCode,
   Save,
@@ -28,15 +31,37 @@ import {
   buildDefaultPermissoesForRole,
   getSubpaginasByModuloSlug,
 } from '../../modules.manifest';
-import { updatePermissoesColaborador } from '../../services/departamentosService';
+import {
+  updatePermissoesColaborador,
+  updateRemuneracaoColaborador,
+} from '../../services/departamentosService';
 import { PermissoesChecklistEditor } from './PermissoesChecklistEditor';
 import type {
   DepartamentoColaborador,
   DepartamentoDetalhe,
+  ModalidadeRemuneracao,
   ModuloPaginaItem,
   ModuloSistema,
   PermissoesPorPaginaMap,
 } from '../../types';
+
+function formatBrlCurrencyInput(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 11);
+  if (!digits) return '';
+  const cents = Number(digits);
+  if (!Number.isFinite(cents) || cents === 0) return '';
+  return (cents / 100).toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function parseBrlCurrencyToNumber(formatted: string): number {
+  const digits = formatted.replace(/\D/g, '');
+  if (!digits) return 0;
+  const num = Number(digits) / 100;
+  return Number.isFinite(num) ? num : 0;
+}
 
 interface EditColaboradorPermissoesModalProps {
   open: boolean;
@@ -62,6 +87,12 @@ export function EditColaboradorPermissoesModal({
   const [activeTab, setActiveTab] = useState<DetailTab>('dados');
   const [permissoes, setPermissoes] = useState<PermissoesPorPaginaMap>({});
   const [isSaving, setIsSaving] = useState(false);
+
+  const [isEditingRemun, setIsEditingRemun] = useState(false);
+  const [editModalidade, setEditModalidade] =
+    useState<ModalidadeRemuneracao>('fixo');
+  const [editValorRemun, setEditValorRemun] = useState('');
+  const [isSavingRemun, setIsSavingRemun] = useState(false);
 
   const modulosDoDepartamento = useMemo<
     (ModuloSistema & { subpaginas: ModuloPaginaItem[] })[]
@@ -112,6 +143,20 @@ export function EditColaboradorPermissoesModal({
   useEffect(() => {
     if (open && colaborador) {
       setActiveTab('dados');
+      setIsEditingRemun(false);
+      const initialIsDiarista =
+        colaborador.remuneracao?.modalidade === 'diarista' ||
+        colaborador.tipoContratacao === 'diarista';
+      setEditModalidade(initialIsDiarista ? 'diarista' : 'fixo');
+      const valInicial = Number(colaborador.remuneracao?.valor ?? 0);
+      setEditValorRemun(
+        valInicial > 0
+          ? valInicial.toLocaleString('pt-BR', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })
+          : ''
+      );
       const initialRole = colaborador.role || 'operador';
 
       if (
@@ -186,6 +231,30 @@ export function EditColaboradorPermissoesModal({
   const isDiarista =
     remun?.modalidade === 'diarista' ||
     colaborador.tipoContratacao === 'diarista';
+
+  const handleSaveRemuneracao = async () => {
+    setIsSavingRemun(true);
+    try {
+      const valorNumerico = parseBrlCurrencyToNumber(editValorRemun);
+      await updateRemuneracaoColaborador(
+        colaborador.id,
+        editModalidade,
+        valorNumerico
+      );
+      toast.success('Vínculo e remuneração atualizados com sucesso!');
+      setIsEditingRemun(false);
+      onSuccess();
+      onClose();
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível salvar a remuneração.'
+      );
+    } finally {
+      setIsSavingRemun(false);
+    }
+  };
 
   return (
     <Portal>
@@ -393,35 +462,147 @@ export function EditColaboradorPermissoesModal({
 
                       {/* Vínculo & Remuneração */}
                       <div className="rounded-2xl border border-slate-200/90 bg-slate-50/60 p-4 space-y-3">
-                        <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                          <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Vínculo &amp; Remuneração</span>
-                        </h3>
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                            <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>Vínculo &amp; Remuneração</span>
+                          </h3>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div className="p-3 rounded-xl bg-white border border-slate-200/80">
-                            <p className="text-[10px] font-bold uppercase text-slate-400">
-                              Modalidade de Vínculo
-                            </p>
-                            <p className="text-xs font-black text-slate-900 mt-1">
-                              {isDiarista ? 'Diarista (Por Diária)' : 'Fixo (Mensalista)'}
-                            </p>
-                          </div>
-
-                          <div className="p-3 rounded-xl bg-white border border-slate-200/80">
-                            <p className="text-[10px] font-bold uppercase text-slate-400">
-                              {isDiarista ? 'Valor da Diária' : 'Valor do Salário Mensal'}
-                            </p>
-                            <p className="text-xs font-mono font-black text-emerald-700 mt-1">
-                              {remun && remun.valor > 0
-                                ? `${remun.valor.toLocaleString('pt-BR', {
-                                    style: 'currency',
-                                    currency: 'BRL',
-                                  })} ${isDiarista ? '/ dia' : '/ mês'}`
-                                : 'Não informado'}
-                            </p>
-                          </div>
+                          {canEditPermissoes && !isEditingRemun && (
+                            <button
+                              type="button"
+                              onClick={() => setIsEditingRemun(true)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold transition-colors cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>Editar</span>
+                            </button>
+                          )}
                         </div>
+
+                        {isEditingRemun ? (
+                          <div className="space-y-3 bg-white p-3.5 rounded-xl border border-slate-200/90">
+                            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                              <div className="sm:col-span-6">
+                                <span className="block text-[11px] font-bold text-slate-600 mb-1">
+                                  Tipo de Vínculo
+                                </span>
+                                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-50 border border-slate-200/80">
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditModalidade('fixo')}
+                                    className={`flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                                      editModalidade === 'fixo'
+                                        ? 'bg-slate-900 text-white shadow-2xs'
+                                        : 'text-slate-600 hover:bg-slate-100'
+                                    }`}
+                                  >
+                                    <Briefcase className="w-3.5 h-3.5" />
+                                    <span>Fixo</span>
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditModalidade('diarista')}
+                                    className={`flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                                      editModalidade === 'diarista'
+                                        ? 'bg-amber-500 text-white shadow-2xs'
+                                        : 'text-slate-600 hover:bg-slate-100'
+                                    }`}
+                                  >
+                                    <CalendarDays className="w-3.5 h-3.5" />
+                                    <span>Diarista</span>
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="sm:col-span-6">
+                                <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                                  {editModalidade === 'fixo'
+                                    ? 'Valor do Salário (R$)'
+                                    : 'Valor da Diária (R$)'}
+                                </label>
+                                <div className="relative">
+                                  <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-xs font-black text-slate-400">
+                                    R$
+                                  </span>
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    value={editValorRemun}
+                                    onChange={(e) =>
+                                      setEditValorRemun(
+                                        formatBrlCurrencyInput(e.target.value)
+                                      )
+                                    }
+                                    placeholder={
+                                      editModalidade === 'fixo'
+                                        ? '2.500,00'
+                                        : '250,00'
+                                    }
+                                    className="w-full pl-9 pr-14 py-2 rounded-xl border border-slate-200 text-xs font-mono font-black focus:outline-none focus:border-slate-900 bg-slate-50/60 focus:bg-white text-slate-900"
+                                  />
+                                  <span className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-[10px] font-bold text-slate-400">
+                                    {editModalidade === 'fixo' ? '/mês' : '/dia'}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-end gap-2 pt-1">
+                              <button
+                                type="button"
+                                disabled={isSavingRemun}
+                                onClick={() => setIsEditingRemun(false)}
+                                className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                              >
+                                Cancelar
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isSavingRemun}
+                                onClick={handleSaveRemuneracao}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-black cursor-pointer"
+                              >
+                                {isSavingRemun ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Check className="w-3.5 h-3.5" />
+                                )}
+                                <span>Salvar Vínculo</span>
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                              <p className="text-[10px] font-bold uppercase text-slate-400">
+                                Modalidade de Vínculo
+                              </p>
+                              <p className="text-xs font-black text-slate-900 mt-1">
+                                {isDiarista
+                                  ? 'Diarista (Por Diária)'
+                                  : 'Fixo (Mensalista)'}
+                              </p>
+                            </div>
+
+                            <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                              <p className="text-[10px] font-bold uppercase text-slate-400">
+                                {isDiarista
+                                  ? 'Valor da Diária'
+                                  : 'Valor do Salário Mensal'}
+                              </p>
+                              <p className="text-xs font-mono font-black text-emerald-700 mt-1">
+                                {remun && remun.valor > 0
+                                  ? `${remun.valor.toLocaleString('pt-BR', {
+                                      style: 'currency',
+                                      currency: 'BRL',
+                                    })} ${isDiarista ? '/ dia' : '/ mês'}`
+                                  : 'Não informado'}
+                              </p>
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       {/* Dados Bancários e PIX */}

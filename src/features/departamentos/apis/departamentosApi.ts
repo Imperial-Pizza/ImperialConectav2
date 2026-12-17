@@ -243,4 +243,37 @@ export const departamentosApi = {
       'Erro ao obter permissões do usuário autenticado.'
     );
   },
+
+  /** PUT /api/colaboradores/{id} — atualiza modalidade (fixo/diarista) e valor de salário/diária */
+  atualizarRemuneracaoColaborador: async (
+    colaboradorId: string,
+    payload: {
+      modalidade_remuneracao: 'fixo' | 'diarista';
+      valor_remuneracao: number;
+    }
+  ): Promise<{ success: boolean; message: string }> => {
+    const response = await fetch(
+      `${AUTH_API_URL}/colaboradores/${encodeURIComponent(colaboradorId)}`,
+      {
+        method: 'PUT',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          modalidade_remuneracao: payload.modalidade_remuneracao,
+          remuneracao: {
+            modalidade: payload.modalidade_remuneracao,
+            tipo_remuneracao:
+              payload.modalidade_remuneracao === 'diarista'
+                ? 'diaria'
+                : 'mensal',
+            salario_base: payload.valor_remuneracao,
+          },
+        }),
+      }
+    );
+
+    return handleResponse(
+      response,
+      'Erro ao atualizar vínculo e remuneração do colaborador.'
+    );
+  },
 };

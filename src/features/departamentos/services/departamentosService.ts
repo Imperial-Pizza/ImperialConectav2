@@ -71,6 +71,17 @@ export async function fetchMinhasPermissoes() {
   return departamentosApi.obterMinhasPermissoes();
 }
 
+export async function updateRemuneracaoColaborador(
+  colaboradorId: string,
+  modalidade: 'fixo' | 'diarista',
+  valor: number
+) {
+  return departamentosApi.atualizarRemuneracaoColaborador(colaboradorId, {
+    modalidade_remuneracao: modalidade,
+    valor_remuneracao: valor,
+  });
+}
+
 export function exportarDepartamentosCsv(items: Departamento[]): void {
   if (typeof window === 'undefined' || items.length === 0) return;
 

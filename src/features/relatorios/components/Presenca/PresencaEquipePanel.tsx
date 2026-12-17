@@ -1,13 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Building2,
   Calendar,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Coffee,
+  Download,
+  FileSpreadsheet,
+  FileText,
   LayoutGrid,
   List,
   Loader2,
@@ -36,6 +40,11 @@ import type {
 import type { CmvPeriodoTipo } from '@/features/estoque/types';
 import { CmvDateRangePicker } from '../Cmv/CmvDateRangePicker';
 import { obterLimitesDoMes } from '../../hooks/useCmv';
+import {
+  exportarPresencaPagamentosCsv,
+  exportarPresencaPagamentosPdf,
+  exportarPresencaPagamentosXlsx,
+} from '../../utils/presencaPagamentosExport';
 
 type PresencaViewMode = 'cards' | 'list';
 
@@ -114,6 +123,31 @@ export function PresencaEquipePanel() {
   const [search, setSearch] = useState('');
   const [depFilter, setDepFilter] = useState('TODOS');
   const [viewMode, setViewMode] = useState<PresencaViewMode>('cards');
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const onOutside = (e: MouseEvent | TouchEvent) => {
+      if (
+        exportMenuRef.current &&
+        !exportMenuRef.current.contains(e.target as Node)
+      ) {
+        setExportMenuOpen(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExportMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('touchstart', onOutside);
+    document.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('touchstart', onOutside);
+      document.removeEventListener('keydown', onEsc);
+    };
+  }, [exportMenuOpen]);
 
   const carregarPresenca = useCallback(
     async (ini: string, fim: string, silent = false) => {
@@ -306,6 +340,129 @@ export function PresencaEquipePanel() {
               onApplyRange={handleApplyRange}
               apenasHoje
             />
+
+            <div
+              ref={exportMenuRef}
+              className="relative inline-block shrink-0 text-left"
+            >
+              <button
+                type="button"
+                disabled={loading || filteredList.length === 0}
+                onClick={() => setExportMenuOpen((prev) => !prev)}
+                aria-haspopup="menu"
+                aria-expanded={exportMenuOpen}
+                title="Exportar planilha (.xlsx / .csv) ou PDF de pagamentos"
+                className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold shadow-xs transition-all cursor-pointer shrink-0"
+              >
+                <Download
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    loading || filteredList.length === 0
+                      ? 'text-slate-400'
+                      : 'text-emerald-400'
+                  }`}
+                />
+                <span>Exportar</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
+                    exportMenuOpen ? 'rotate-180 text-white' : ''
+                  }`}
+                />
+              </button>
+
+              <AnimatePresence>
+                {exportMenuOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                    transition={{ duration: 0.14, ease: 'easeOut' }}
+                    role="menu"
+                    className="absolute right-0 mt-2 w-64 bg-white border border-slate-200/90 rounded-2xl p-1.5 shadow-xl shadow-slate-900/10 z-50 space-y-1"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        exportarPresencaPagamentosXlsx({
+                          dataInicio,
+                          dataFim,
+                          dataPagamentoIso: hojeIso,
+                          membros: filteredList,
+                        });
+                      }}
+                      className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer group"
+                    >
+                      <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                        <FileSpreadsheet className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="block text-xs font-black text-slate-900">
+                          Planilha Excel (.xlsx)
+                        </span>
+                        <span className="block text-[10px] font-medium text-slate-500 truncate">
+                          Excel e Google Planilhas
+                        </span>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        exportarPresencaPagamentosCsv({
+                          dataInicio,
+                          dataFim,
+                          dataPagamentoIso: hojeIso,
+                          membros: filteredList,
+                        });
+                      }}
+                      className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer group"
+                    >
+                      <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200/80 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                        <FileSpreadsheet className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="block text-xs font-black text-slate-900">
+                          Arquivo CSV (.csv)
+                        </span>
+                        <span className="block text-[10px] font-medium text-slate-500 truncate">
+                          Importação em lote / bancos
+                        </span>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        exportarPresencaPagamentosPdf({
+                          dataInicio,
+                          dataFim,
+                          dataPagamentoIso: hojeIso,
+                          membros: filteredList,
+                        });
+                      }}
+                      className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer group"
+                    >
+                      <div className="w-9 h-9 rounded-xl bg-red-50 border border-red-200/80 text-red-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                        <FileText className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="block text-xs font-black text-slate-900">
+                          Exportar em PDF
+                        </span>
+                        <span className="block text-[10px] font-medium text-slate-500 truncate">
+                          Tabela limpa p/ impressão
+                        </span>
+                      </div>
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         </div>
 
@@ -464,12 +621,51 @@ export function PresencaEquipePanel() {
                     </span>
                   </div>
 
-                  {/* Setor + Justificada */}
+                  {/* Setor + Vínculo/Valor + Justificada */}
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] font-bold text-slate-700">
                       <Building2 className="w-3 h-3 text-slate-400" />
                       {colaborador.departamento_nome || 'Sem setor'}
                     </span>
+                    {(() => {
+                      const isColabDiarista =
+                        colaborador.modalidade_remuneracao === 'diarista' ||
+                        colaborador.tipo_contratacao?.toLowerCase() ===
+                          'diarista' ||
+                        colaborador.tipo_remuneracao === 'diaria' ||
+                        colaborador.tipo_remuneracao === 'horista';
+                      const diasTrab =
+                        item.dias_trabalhados_periodo ??
+                        (resumo_dia.batidas.length > 0 ? 1 : 0);
+                      const valBase = Math.max(
+                        0,
+                        Number(colaborador.valor_remuneracao ?? 0)
+                      );
+                      const valTotal = isColabDiarista
+                        ? diasTrab * valBase
+                        : valBase;
+
+                      return (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold border ${
+                            isColabDiarista
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : 'bg-blue-50 text-blue-700 border-blue-200'
+                          }`}
+                        >
+                          <span>{isColabDiarista ? 'Diarista' : 'Fixo'}</span>
+                          {valBase > 0 && (
+                            <span className="font-mono font-black">
+                              •{' '}
+                              {valTotal.toLocaleString('pt-BR', {
+                                style: 'currency',
+                                currency: 'BRL',
+                              })}
+                            </span>
+                          )}
+                        </span>
+                      );
+                    })()}
                     {justificada && (
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
                         <CheckCircle2 className="w-3 h-3" />
@@ -535,7 +731,10 @@ export function PresencaEquipePanel() {
                     </span>
                     <span className="inline-flex items-center gap-1 font-mono text-xs font-black text-slate-800 mt-0.5">
                       <Calendar className="w-3 h-3 text-red-500" />
-                      {item.dias_trabalhados_mes ?? 0}d
+                      {(isMultiDay
+                        ? item.dias_trabalhados_periodo ?? item.dias_trabalhados_mes
+                        : item.dias_trabalhados_mes) ?? 0}
+                      d
                     </span>
                   </div>
                 </div>
