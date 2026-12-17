@@ -146,22 +146,6 @@ export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
           { method: 'POST', path: '/api/balanco/finalizar', acao: 'finalize', servico: 'estoque' },
         ],
       },
-      {
-        slug: 'estoque:cmv',
-        moduloSlug: 'estoque',
-        nome: 'Cálculo de CMV Global',
-        descricao: 'Relatório gerencial de Custo de Mercadoria Vendida e análise financeira',
-        icone: 'BarChart3',
-        acoesSuportadas: ['view'],
-        extrasSuportados: [
-          { code: 'close', label: 'Fechar CMV' },
-        ],
-        endpoints: [
-          { method: 'GET', path: '/api/cmv/apuracao', acao: 'view', servico: 'estoque' },
-          { method: 'GET', path: '/api/cmv/historico', acao: 'view', servico: 'estoque' },
-          { method: 'POST', path: '/api/cmv/fechamento', acao: 'close', servico: 'estoque' },
-        ],
-      },
     ],
   },
   {
@@ -325,9 +309,14 @@ export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
           'Cálculo de CMV Global, DRE operacional, apuração consolidada do período e margem de contribuição',
         icone: 'BarChart3',
         acoesSuportadas: ['view'],
-        extrasSuportados: [{ code: 'export', label: 'Exportar Relatório' }],
+        extrasSuportados: [
+          { code: 'close', label: 'Fechar CMV' },
+          { code: 'export', label: 'Exportar Relatório' },
+        ],
         endpoints: [
-          { method: 'GET', path: '/api/insumos', acao: 'view', servico: 'estoque' },
+          { method: 'GET', path: '/api/cmv/apuracao', acao: 'view', servico: 'estoque' },
+          { method: 'GET', path: '/api/cmv/historico', acao: 'view', servico: 'estoque' },
+          { method: 'POST', path: '/api/cmv/fechamento', acao: 'close', servico: 'estoque' },
         ],
       },
       {
@@ -444,7 +433,7 @@ export function buildDefaultPermissoesForRole(
       map[pag.slug] = applyPresetToPagina(pag, 'operar');
     } else {
       // Operador: leitura nas páginas operacionais; CMV e Gestão de Módulos ocultos por padrão
-      if (pag.slug === 'estoque:cmv' || pag.slug === 'departamentos:modulos') {
+      if (pag.slug === 'relatorios:cmv' || pag.slug === 'departamentos:modulos') {
         map[pag.slug] = applyPresetToPagina(pag, 'none');
       } else {
         map[pag.slug] = applyPresetToPagina(pag, 'leitura');
