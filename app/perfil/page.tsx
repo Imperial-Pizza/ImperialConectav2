@@ -903,15 +903,6 @@ export default function PerfilPage() {
                             <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-2">
                               <Activity className="w-4 h-4 text-blue-600" /> Parâmetros de Pagamento
                             </h3>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEdit('pagamento')}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-600 hover:text-white border border-red-200/80 hover:border-red-600 rounded-xl shadow-2xs hover:shadow-xs transition-all cursor-pointer"
-                              title="Editar Parâmetros de Pagamento"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                              <span>Editar</span>
-                            </button>
                           </div>
                           <div className="space-y-3 text-xs">
                             <div><span className="text-slate-400 font-semibold block">Tipo de Pagamento</span><span className="font-bold text-slate-800">{profile?.tipo_pagamento || 'Não informado'}</span></div>
@@ -924,13 +915,6 @@ export default function PerfilPage() {
                       <div className="bg-white border border-slate-200 rounded-2xl p-6">
                         <div className="flex items-center justify-between mb-4">
                           <h3 className="text-xs font-black uppercase tracking-wider text-slate-900">Histórico de Pagamentos</h3>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEdit('novo_pagamento')}
-                            className="text-[11px] bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-lg font-bold border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
-                          >
-                            + Registrar Pagamento
-                          </button>
                         </div>
                         {profile?.payments_history?.length ? (
                           <div className="space-y-2.5">
