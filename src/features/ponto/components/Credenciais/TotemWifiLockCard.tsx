@@ -140,10 +140,10 @@ export function TotemWifiLockCard() {
 
             <p className="text-xs text-slate-500 leading-relaxed">
               {isWaitingFirstBind
-                ? 'O Totem já está protegido! Conectado ao Wi-Fi da pizzaria agora, clique em "Autorizar Este Wi-Fi" para liberar o Totem exclusivamente na sua rede atual.'
+                ? 'O ponto já está protegido! Conectado ao Wi-Fi da pizzaria agora, clique em "Autorizar Este Wi-Fi" para liberar o Totem e a batida de ponto exclusivamente na sua rede atual.'
                 : isLockedAndConfigured
-                ? 'Qualquer tentativa de abrir ou bater ponto no Totem pelo 4G/5G ou por outro Wi-Fi é bloqueada automaticamente.'
-                : 'A restrição de rede está pausada. Reative para exigir que o Totem funcione somente no Wi-Fi da loja.'}
+                ? 'Qualquer tentativa de bater ponto (pelo Totem ou pelo Meu Ponto) via 4G/5G ou outro Wi-Fi é bloqueada automaticamente.'
+                : 'A restrição de rede está pausada. Reative para exigir que o Totem e a batida de ponto funcionem somente no Wi-Fi da loja.'}
             </p>
           </div>
         </div>

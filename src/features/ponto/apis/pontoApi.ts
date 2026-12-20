@@ -170,10 +170,15 @@ export const pontoApi = {
     tipo?: TipoBatida;
     observacao?: string;
   }): Promise<RegistroBatidaResult> => {
+    const ips = await detectPublicWifiIps(true);
     const res = await fetch(`${PONTO_API_URL}/ponto/batidas`, {
       method: 'POST',
       headers: authHeaders(),
-      body: JSON.stringify(payload ?? {}),
+      body: JSON.stringify({
+        ...(payload ?? {}),
+        client_ipv4: ips.ipv4,
+        client_ipv6: ips.ipv6,
+      }),
     });
     return unwrapAuth<RegistroBatidaResult>(
       res,
