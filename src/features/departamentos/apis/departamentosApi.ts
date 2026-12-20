@@ -276,4 +276,24 @@ export const departamentosApi = {
       'Erro ao atualizar vínculo e remuneração do colaborador.'
     );
   },
+
+  /** PUT /api/colaboradores/{id} — atualiza o CPF do colaborador */
+  atualizarCpfColaborador: async (
+    colaboradorId: string,
+    cpf: string
+  ): Promise<{ success: boolean; message: string }> => {
+    const response = await fetch(
+      `${AUTH_API_URL}/colaboradores/${encodeURIComponent(colaboradorId)}`,
+      {
+        method: 'PUT',
+        headers: getHeaders(),
+        body: JSON.stringify({ cpf }),
+      }
+    );
+
+    return handleResponse(
+      response,
+      'Erro ao atualizar o CPF do colaborador.'
+    );
+  },
 };

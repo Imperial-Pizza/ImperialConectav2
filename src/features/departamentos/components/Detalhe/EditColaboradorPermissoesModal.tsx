@@ -32,6 +32,7 @@ import {
   getSubpaginasByModuloSlug,
 } from '../../modules.manifest';
 import {
+  updateCpfColaborador,
   updatePermissoesColaborador,
   updateRemuneracaoColaborador,
 } from '../../services/departamentosService';
@@ -61,6 +62,39 @@ function parseBrlCurrencyToNumber(formatted: string): number {
   if (!digits) return 0;
   const num = Number(digits) / 100;
   return Number.isFinite(num) ? num : 0;
+}
+
+function formatCpfInput(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 11);
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
+  if (digits.length <= 9) {
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
+  }
+  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
+}
+
+function isValidCpf(value: string): boolean {
+  const digits = value.replace(/\D/g, '');
+  if (digits.length !== 11 || /^(\d)\1{10}$/.test(digits)) {
+    return false;
+  }
+
+  let sum = 0;
+  for (let i = 0; i < 9; i++) {
+    sum += Number(digits[i]) * (10 - i);
+  }
+  let check1 = (sum * 10) % 11;
+  if (check1 === 10) check1 = 0;
+  if (check1 !== Number(digits[9])) return false;
+
+  sum = 0;
+  for (let i = 0; i < 10; i++) {
+    sum += Number(digits[i]) * (11 - i);
+  }
+  let check2 = (sum * 10) % 11;
+  if (check2 === 10) check2 = 0;
+  return check2 === Number(digits[10]);
 }
 
 interface EditColaboradorPermissoesModalProps {
@@ -93,6 +127,10 @@ export function EditColaboradorPermissoesModal({
     useState<ModalidadeRemuneracao>('fixo');
   const [editValorRemun, setEditValorRemun] = useState('');
   const [isSavingRemun, setIsSavingRemun] = useState(false);
+
+  const [isEditingCpf, setIsEditingCpf] = useState(false);
+  const [editCpf, setEditCpf] = useState('');
+  const [isSavingCpf, setIsSavingCpf] = useState(false);
 
   const modulosDoDepartamento = useMemo<
     (ModuloSistema & { subpaginas: ModuloPaginaItem[] })[]
@@ -144,6 +182,12 @@ export function EditColaboradorPermissoesModal({
     if (open && colaborador) {
       setActiveTab('dados');
       setIsEditingRemun(false);
+      setIsEditingCpf(false);
+      setEditCpf(
+        formatCpfInput(
+          colaborador.cpf || colaborador.dadosBancarios?.titular_cpf || ''
+        )
+      );
       const initialIsDiarista =
         colaborador.remuneracao?.modalidade === 'diarista' ||
         colaborador.tipoContratacao === 'diarista';
@@ -253,6 +297,41 @@ export function EditColaboradorPermissoesModal({
       );
     } finally {
       setIsSavingRemun(false);
+    }
+  };
+
+  const rawColaboradorCpf =
+    colaborador.cpf || colaborador.dadosBancarios?.titular_cpf || '';
+  const formattedColaboradorCpf = rawColaboradorCpf
+    ? formatCpfInput(rawColaboradorCpf)
+    : '';
+
+  const handleSaveCpf = async () => {
+    const cleanCpfDigits = editCpf.replace(/\D/g, '');
+    if (!cleanCpfDigits) {
+      toast.error('O CPF do colaborador é obrigatório.');
+      return;
+    }
+    if (cleanCpfDigits.length !== 11 || !isValidCpf(cleanCpfDigits)) {
+      toast.error('Informe um CPF válido (11 dígitos).');
+      return;
+    }
+
+    setIsSavingCpf(true);
+    try {
+      await updateCpfColaborador(colaborador.id, cleanCpfDigits);
+      toast.success('CPF do colaborador atualizado com sucesso!');
+      setIsEditingCpf(false);
+      onSuccess();
+      onClose();
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível salvar o CPF do colaborador.'
+      );
+    } finally {
+      setIsSavingCpf(false);
     }
   };
 
@@ -383,6 +462,81 @@ export function EditColaboradorPermissoesModal({
                         </h3>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="p-3 rounded-xl bg-white border border-slate-200/80 sm:col-span-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                                <CreditCard className="w-3 h-3" />
+                                CPF do Colaborador *
+                              </p>
+                              {canEditPermissoes && !isEditingCpf && (
+                                <button
+                                  type="button"
+                                  onClick={() => setIsEditingCpf(true)}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-bold transition-colors cursor-pointer"
+                                >
+                                  <Pencil className="w-2.5 h-2.5" />
+                                  <span>
+                                    {formattedColaboradorCpf
+                                      ? 'Editar'
+                                      : 'Informar CPF'}
+                                  </span>
+                                </button>
+                              )}
+                            </div>
+
+                            {isEditingCpf ? (
+                              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 mt-2">
+                                <input
+                                  type="text"
+                                  inputMode="numeric"
+                                  maxLength={14}
+                                  required
+                                  value={editCpf}
+                                  onChange={(e) =>
+                                    setEditCpf(formatCpfInput(e.target.value))
+                                  }
+                                  placeholder="000.000.000-00"
+                                  className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-mono font-bold focus:outline-none focus:border-slate-900 bg-slate-50/60 focus:bg-white text-slate-900"
+                                  autoFocus
+                                />
+                                <div className="flex items-center justify-end gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={isSavingCpf}
+                                    onClick={() => {
+                                      setIsEditingCpf(false);
+                                      setEditCpf(formattedColaboradorCpf);
+                                    }}
+                                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                                  >
+                                    Cancelar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isSavingCpf}
+                                    onClick={handleSaveCpf}
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-[11px] font-black cursor-pointer"
+                                  >
+                                    {isSavingCpf ? (
+                                      <Loader2 className="w-3 h-3 animate-spin" />
+                                    ) : (
+                                      <Check className="w-3 h-3" />
+                                    )}
+                                    <span>Salvar CPF</span>
+                                  </button>
+                                </div>
+                              </div>
+                            ) : formattedColaboradorCpf ? (
+                              <p className="text-xs font-mono font-black text-slate-900 mt-1">
+                                {formattedColaboradorCpf}
+                              </p>
+                            ) : (
+                              <p className="text-xs font-semibold text-amber-600 mt-1">
+                                Pendente de preenchimento
+                              </p>
+                            )}
+                          </div>
+
                           <div className="p-3 rounded-xl bg-white border border-slate-200/80">
                             <p className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
                               <Briefcase className="w-3 h-3" />

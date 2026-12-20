@@ -61,8 +61,8 @@ const ITEMS: {
   },
   {
     id: 'credenciais',
-    label: 'Totem PIN & QR (ADM)',
-    mobileLabel: 'PIN/QR',
+    label: 'Totem CPF & QR (ADM)',
+    mobileLabel: 'CPF/QR',
     icon: QrCode,
     activeIconColor: 'text-teal-400',
     adminOnly: true,
@@ -240,8 +240,8 @@ export function PontoSidebar({
               </div>
               <p className="text-[11px] text-slate-300 leading-relaxed">
                 {isAdministrativo
-                  ? 'Abra a tela dedicada para o tablet da loja onde a equipe bate o ponto via PIN ou QR Code sem login.'
-                  : 'Na loja você também pode bater o ponto rápido pelo PIN ou QR Code no tablet.'}
+                  ? 'Abra a tela dedicada para o tablet da loja onde a equipe bate o ponto via CPF ou QR Code sem login.'
+                  : 'Na loja você também pode bater o ponto rápido pelo seu CPF ou QR Code no tablet.'}
               </p>
               <Link
                 href="/ponto/totem"

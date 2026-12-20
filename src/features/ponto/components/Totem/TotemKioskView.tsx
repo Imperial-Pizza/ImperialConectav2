@@ -1,39 +1,43 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Camera,
   CheckCircle2,
   Clock,
   Coffee,
   Delete,
   Fingerprint,
-  KeyRound,
+  Loader2,
   LogIn,
   LogOut,
   Play,
-  QrCode,
+  RefreshCw,
+  ShieldAlert,
   ShieldCheck,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
-import { pontoApi } from '../../apis/pontoApi';
+import { invalidatePublicIpCache, pontoApi } from '../../apis/pontoApi';
 import { useLiveClock } from '../../hooks/useLiveClock';
 import {
   STATUS_DIA_META,
   TIPO_BATIDA_BADGE,
   TIPO_BATIDA_LABELS,
   TIPO_BATIDA_SHORT,
+  formatCpf,
   formatDateBr,
 } from '../../utils/pontoFormatters';
+import { isColaboradorDiarista } from '../../utils/contratoDiarista';
+import { DiaristaContratoStep } from './DiaristaContratoStep';
 import type {
   RegistroBatidaResult,
   TipoBatida,
   TotemIdentificacaoData,
+  TotemRedeMotivo,
 } from '../../types';
-
-type TotemMode = 'pin' | 'qr';
 
 const TIPOS_ORDER: { tipo: TipoBatida; icon: LucideIcon }[] = [
   { tipo: 'entrada', icon: LogIn },
@@ -46,9 +50,7 @@ export default function TotemKioskView() {
   const [serverTime, setServerTime] = useState<string | null>(null);
   const { timeStr, dateFullStr } = useLiveClock(serverTime);
 
-  const [mode, setMode] = useState<TotemMode>('pin');
-  const [pin, setPin] = useState('');
-  const [qrInput, setQrInput] = useState('');
+  const [cpf, setCpf] = useState('');
   const [busy, setBusy] = useState(false);
 
   // Etapa de confirmação e comprovante
@@ -59,24 +61,74 @@ export default function TotemKioskView() {
     null
   );
 
-  // Câmera QR Scanner (BarcodeDetector nativo em Chrome/Edge/Android)
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [cameraSupported, setCameraSupported] = useState(true);
-  const [cameraError, setCameraError] = useState<string | null>(null);
-
-  useEffect(() => {
-    pontoApi
-      .totemClock()
-      .then((res) => setServerTime(res.servidor_agora))
-      .catch(() => {});
-  }, []);
+  // Estado da trava de rede Wi-Fi exclusiva da loja
+  const [verificandoRede, setVerificandoRede] = useState(true);
+  const [redeAutorizada, setRedeAutorizada] = useState<boolean>(true);
+  const [redeMotivo, setRedeMotivo] =
+    useState<TotemRedeMotivo>('authorized_wifi');
+  const [redeNome, setRedeNome] = useState('Wi-Fi Imperial Pizza');
+  const [redeMensagem, setRedeMensagem] = useState('');
 
   const resetFluxo = useCallback(() => {
     setComprovante(null);
     setIdentificado(null);
-    setPin('');
-    setQrInput('');
+    setCpf('');
   }, []);
+
+  const verificarRedeERelogio = useCallback(
+    async (forceIpRefresh = false) => {
+      if (forceIpRefresh) {
+        setVerificandoRede(true);
+        invalidatePublicIpCache();
+      }
+      try {
+        const res = await pontoApi.totemClock(forceIpRefresh);
+        setServerTime(res.servidor_agora);
+        setRedeAutorizada(res.rede_autorizada);
+        setRedeMotivo(res.rede_motivo);
+        setRedeNome(res.rede_nome || 'Wi-Fi Imperial Pizza');
+        setRedeMensagem(res.rede_mensagem || '');
+        if (!res.rede_autorizada) {
+          resetFluxo();
+        }
+      } catch {
+        // Mantém estado anterior caso haja oscilação momentânea
+      } finally {
+        setVerificandoRede(false);
+      }
+    },
+    [resetFluxo]
+  );
+
+  // Verifica Wi-Fi ao abrir, a cada 20s e imediatamente ao trocar de rede (Wi-Fi <-> 4G)
+  useEffect(() => {
+    void verificarRedeERelogio(true);
+
+    const interval = window.setInterval(() => {
+      void verificarRedeERelogio(true);
+    }, 20000);
+
+    const onNetworkChange = () => {
+      void verificarRedeERelogio(true);
+    };
+
+    window.addEventListener('online', onNetworkChange);
+    const navConn = (
+      navigator as Navigator & {
+        connection?: {
+          addEventListener?: (type: string, fn: () => void) => void;
+          removeEventListener?: (type: string, fn: () => void) => void;
+        };
+      }
+    ).connection;
+    navConn?.addEventListener?.('change', onNetworkChange);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('online', onNetworkChange);
+      navConn?.removeEventListener?.('change', onNetworkChange);
+    };
+  }, [verificarRedeERelogio]);
 
   // Auto-reset do comprovante após 5 segundos para o próximo funcionário da fila
   useEffect(() => {
@@ -87,44 +139,31 @@ export default function TotemKioskView() {
     return () => window.clearTimeout(t);
   }, [comprovante, resetFluxo]);
 
-  const handleIdentificarQr = useCallback(
-    async (tokenRaw: string) => {
-      const clean = tokenRaw.trim();
-      if (!clean || busy) return;
-      setBusy(true);
-      try {
-        const res = await pontoApi.totemIdentificar({ qr_token: clean });
-        setIdentificado(res);
-        setTipoEscolhido(res.resumo_dia.proxima_batida);
-        setServerTime(res.servidor_agora);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : 'QR Code inválido.');
-      } finally {
-        setBusy(false);
-      }
-    },
-    [busy]
-  );
-
-  const handleIdentificarPin = useCallback(async () => {
-    if (pin.length < 4 || busy) return;
+  const handleIdentificarCpf = useCallback(async () => {
+    if (cpf.length !== 11 || busy || !redeAutorizada) return;
     setBusy(true);
     try {
-      const res = await pontoApi.totemIdentificar({ pin });
+      const res = await pontoApi.totemIdentificar({ cpf });
       setIdentificado(res);
       setTipoEscolhido(res.resumo_dia.proxima_batida);
       setServerTime(res.servidor_agora);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'PIN não encontrado.');
-      setPin('');
+      const msg = err instanceof Error ? err.message : 'CPF não encontrado.';
+      toast.error(msg);
+      setCpf('');
+      if (msg.toLowerCase().includes('wi-fi')) {
+        void verificarRedeERelogio(true);
+      }
     } finally {
       setBusy(false);
     }
-  }, [pin, busy]);
+  }, [cpf, busy, redeAutorizada, verificarRedeERelogio]);
 
-  // Suporte a teclado numérico físico quando na aba PIN
+  // Suporte a teclado numérico físico e colar CPF
   useEffect(() => {
-    if (mode !== 'pin' || identificado || comprovante) return;
+    if (!redeAutorizada || verificandoRede || identificado || comprovante) {
+      return;
+    }
 
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -132,115 +171,51 @@ export default function TotemKioskView() {
 
       if (/^[0-9]$/.test(e.key)) {
         e.preventDefault();
-        setPin((prev) => (prev.length < 6 ? prev + e.key : prev));
+        setCpf((prev) => (prev.length < 11 ? prev + e.key : prev));
       } else if (e.key === 'Backspace') {
         e.preventDefault();
-        setPin((prev) => prev.slice(0, -1));
+        setCpf((prev) => prev.slice(0, -1));
       } else if (e.key === 'Escape') {
         e.preventDefault();
-        setPin('');
-      } else if (e.key === 'Enter' && pin.length >= 4) {
+        setCpf('');
+      } else if (e.key === 'Enter' && cpf.length === 11) {
         e.preventDefault();
-        void handleIdentificarPin();
+        void handleIdentificarCpf();
+      }
+    };
+
+    const onPaste = (e: ClipboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      const pasted = e.clipboardData?.getData('text') ?? '';
+      const digits = pasted.replace(/\D/g, '').slice(0, 11);
+      if (digits) {
+        e.preventDefault();
+        setCpf(digits);
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, identificado, comprovante, pin.length, handleIdentificarPin]);
-
-  // Scanner de câmera em tempo real quando na aba QR
-  useEffect(() => {
-    if (mode !== 'qr' || identificado || comprovante) return;
-
-    let active = true;
-    let stream: MediaStream | null = null;
-    let intervalId: number | null = null;
-
-    const startCamera = async () => {
-      setCameraError(null);
-      const BarcodeDetectorCtor = (
-        window as unknown as {
-          BarcodeDetector?: new (opts: { formats: string[] }) => {
-            detect: (
-              el: HTMLVideoElement
-            ) => Promise<Array<{ rawValue?: string }>>;
-          };
-        }
-      ).BarcodeDetector;
-
-      if (!navigator.mediaDevices?.getUserMedia) {
-        setCameraSupported(false);
-        setCameraError(
-          'Câmera não disponível neste dispositivo. Use o leitor QR USB abaixo ou o PIN numérico.'
-        );
-        return;
-      }
-
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment' },
-          audio: false,
-        });
-
-        if (!active) {
-          stream.getTracks().forEach((tr) => tr.stop());
-          return;
-        }
-
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => {});
-        }
-
-        if (!BarcodeDetectorCtor) {
-          setCameraSupported(false);
-          setCameraError(
-            'Leitura automática via câmera requer Chrome, Edge ou Android. Utilize o leitor USB abaixo ou o PIN numérico.'
-          );
-          return;
-        }
-
-        const detector = new BarcodeDetectorCtor({ formats: ['qr_code'] });
-        intervalId = window.setInterval(async () => {
-          if (!active || !videoRef.current || videoRef.current.readyState < 2) {
-            return;
-          }
-          try {
-            const codes = await detector.detect(videoRef.current);
-            if (codes.length > 0 && codes[0].rawValue) {
-              const found = codes[0].rawValue;
-              if (intervalId) window.clearInterval(intervalId);
-              await handleIdentificarQr(found);
-            }
-          } catch {
-            // Ignora frame inválido
-          }
-        }, 450);
-      } catch {
-        setCameraError(
-          'Permissão de câmera não concedida. Autorize o acesso no navegador ou utilize o leitor USB / PIN numérico.'
-        );
-      }
-    };
-
-    startCamera();
-
+    window.addEventListener('paste', onPaste);
     return () => {
-      active = false;
-      if (intervalId) window.clearInterval(intervalId);
-      if (stream) {
-        stream.getTracks().forEach((tr) => tr.stop());
-      }
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('paste', onPaste);
     };
-  }, [mode, identificado, comprovante, handleIdentificarQr]);
+  }, [
+    redeAutorizada,
+    verificandoRede,
+    identificado,
+    comprovante,
+    cpf.length,
+    handleIdentificarCpf,
+  ]);
 
   const handleDigit = (d: string) => {
-    if (pin.length >= 6) return;
-    setPin((prev) => prev + d);
+    if (cpf.length >= 11) return;
+    setCpf((prev) => prev + d);
   };
 
-  const handleConfirmarBatida = async () => {
+  const handleConfirmarBatida = async (observacaoExtra?: string) => {
     if (!identificado || busy) return;
     setBusy(true);
     try {
@@ -249,23 +224,36 @@ export default function TotemKioskView() {
           ? {
               qr_token: identificado.colaborador.credencial?.qr_token,
               tipo: tipoEscolhido,
+              ...(observacaoExtra ? { observacao: observacaoExtra } : {}),
             }
           : {
-              pin,
+              cpf,
               tipo: tipoEscolhido,
+              ...(observacaoExtra ? { observacao: observacaoExtra } : {}),
             };
 
       const res = await pontoApi.totemBater(payload);
       setComprovante(res);
       setServerTime(res.servidor_agora);
     } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : 'Falha ao confirmar batida.'
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Falha ao confirmar batida.';
+      toast.error(msg);
+      if (msg.toLowerCase().includes('wi-fi')) {
+        void verificarRedeERelogio(true);
+      }
     } finally {
       setBusy(false);
     }
   };
+
+  const isIdentificadoDiarista = identificado
+    ? isColaboradorDiarista(identificado.colaborador)
+    : false;
+  const exigeContratoDiarista =
+    Boolean(identificado) &&
+    isIdentificadoDiarista &&
+    (identificado?.resumo_dia.batidas.length ?? 0) === 0;
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-800 font-sans antialiased selection:bg-red-600 selection:text-white flex items-center justify-center select-none">
@@ -304,7 +292,7 @@ export default function TotemKioskView() {
                     {
                       step: '01',
                       title: 'Identifique-se',
-                      desc: 'Digite seu PIN individual ou aproxime o Crachá QR Code.',
+                      desc: 'Digite os 11 números do seu CPF no teclado numérico ao lado.',
                     },
                     {
                       step: '02',
@@ -338,27 +326,118 @@ export default function TotemKioskView() {
               </div>
             </div>
 
-            {/* Aviso de Segurança / Integração */}
+            {/* Aviso de Segurança / Status do Wi-Fi */}
             <div className="hidden lg:flex items-center gap-3 rounded-2xl bg-slate-900 text-white p-4 shadow-sm">
               <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                {redeAutorizada ? (
+                  <Wifi className="w-4 h-4 text-emerald-400" />
+                ) : (
+                  <WifiOff className="w-4 h-4 text-red-400" />
+                )}
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-black">
-                  Integrado ao KodyVera Auth & RH
+                <p className="text-xs font-black truncate">
+                  {redeAutorizada
+                    ? `Rede Autorizada • ${redeNome}`
+                    : 'Fora do Wi-Fi Autorizado'}
                 </p>
                 <p className="text-[11px] text-slate-300 leading-snug">
-                  Esqueceu seu PIN? Consulte na aba &ldquo;Bater Meu Ponto&rdquo; pelo celular.
+                  {redeAutorizada
+                    ? 'Terminal exclusivo conectado ao Wi-Fi oficial da loja.'
+                    : 'Conecte este dispositivo ao Wi-Fi da loja para liberar o Totem.'}
                 </p>
               </div>
             </div>
           </div>
 
-          {/* COLUNA DIREITA: Terminal Interativo (PIN / QR / Confirmação / Comprovante) */}
+          {/* COLUNA DIREITA: Terminal Interativo (Bloqueio Wi-Fi / CPF / Confirmação / Comprovante) */}
           <div className="lg:col-span-7 flex flex-col">
             <AnimatePresence mode="wait">
-              {/* TELA 3: COMPROVANTE DE SUCESSO */}
-              {comprovante ? (
+              {verificandoRede ? (
+                <motion.div
+                  key="verificando-rede"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="flex-1 bg-white border border-slate-200/90 rounded-3xl p-8 shadow-xs flex flex-col items-center justify-center text-center space-y-3 min-h-[380px]"
+                >
+                  <Loader2 className="w-8 h-8 text-slate-900 animate-spin" />
+                  <p className="text-xs font-black text-slate-700">
+                    Verificando conexão com o Wi-Fi da loja...
+                  </p>
+                </motion.div>
+              ) : !redeAutorizada ? (
+                /* TELA DE BLOQUEIO FORA DO WI-FI DA LOJA */
+                <motion.div
+                  key="bloqueio-wifi"
+                  initial={{ scale: 0.97, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="flex-1 bg-white border-2 border-red-200 rounded-3xl p-6 sm:p-8 shadow-xs flex flex-col items-center justify-center text-center space-y-5 min-h-[420px]"
+                >
+                  <div
+                    className={`w-16 h-16 rounded-3xl flex items-center justify-center border shadow-xs ${
+                      redeMotivo === 'not_configured'
+                        ? 'bg-amber-50 border-amber-200 text-amber-600'
+                        : 'bg-red-50 border-red-200 text-red-600'
+                    }`}
+                  >
+                    {redeMotivo === 'not_configured' ? (
+                      <ShieldAlert className="w-8 h-8" />
+                    ) : (
+                      <WifiOff className="w-8 h-8" />
+                    )}
+                  </div>
+
+                  <div className="space-y-2 max-w-md">
+                    <span
+                      className={`inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${
+                        redeMotivo === 'not_configured'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-red-100 text-red-700'
+                      }`}
+                    >
+                      {redeMotivo === 'not_configured'
+                        ? 'Configuração Inicial Pendente'
+                        : 'Rede Wi-Fi Não Autorizada'}
+                    </span>
+
+                    <h2 className="text-xl sm:text-2xl font-black text-slate-900">
+                      {redeMotivo === 'not_configured'
+                        ? 'Vincule o Wi-Fi Oficial da Pizzaria'
+                        : 'Totem Bloqueado Nesta Rede'}
+                    </h2>
+
+                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                      {redeMensagem ||
+                        `Este terminal de ponto funciona exclusivamente conectado ao Wi-Fi autorizado (${redeNome}).`}
+                    </p>
+                  </div>
+
+                  {redeMotivo !== 'not_configured' && (
+                    <div className="rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3 text-xs text-slate-600 max-w-md w-full space-y-1">
+                      <p className="font-black text-slate-900">
+                        Como liberar o acesso:
+                      </p>
+                      <p>
+                        Desative o 4G/5G ou desconecte de outra rede, conecte o
+                        aparelho ao Wi-Fi{' '}
+                        <strong className="text-slate-900">{redeNome}</strong> e
+                        toque no botão abaixo.
+                      </p>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => void verificarRedeERelogio(true)}
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black shadow-md transition-all cursor-pointer"
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                    <span>Verificar Conexão Wi-Fi Novamente</span>
+                  </button>
+                </motion.div>
+              ) : comprovante ? (
                 <motion.div
                   key="comprovante"
                   initial={{ scale: 0.96, opacity: 0 }}
@@ -446,9 +525,16 @@ export default function TotemKioskView() {
                         {identificado.colaborador.avatar}
                       </div>
                       <div className="min-w-0">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600">
-                          Colaborador Identificado
-                        </span>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600">
+                            Colaborador Identificado
+                          </span>
+                          {isIdentificadoDiarista && (
+                            <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-100 text-amber-800 border border-amber-200">
+                              Diarista
+                            </span>
+                          )}
+                        </div>
                         <h2 className="text-lg sm:text-xl font-black text-slate-900 truncate">
                           {identificado.colaborador.nome}
                         </h2>
@@ -474,124 +560,142 @@ export default function TotemKioskView() {
                     </span>
                   </div>
 
-                  {/* Resumo das Batidas Já Registradas Hoje */}
-                  <div className="rounded-2xl bg-slate-50/90 border border-slate-200/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="space-y-1">
-                      <span className="block text-[10px] font-black uppercase tracking-wider text-slate-400">
-                        Marcações de Hoje (
-                        {identificado.resumo_dia.batidas.length})
-                      </span>
-                      {identificado.resumo_dia.batidas.length === 0 ? (
-                        <span className="text-xs font-bold text-slate-500">
-                          Nenhuma batida registrada hoje ainda
-                        </span>
-                      ) : (
-                        <div className="flex flex-wrap gap-1.5">
-                          {identificado.resumo_dia.batidas.map((b) => (
-                            <span
-                              key={b.id}
-                              className={`px-2 py-0.5 rounded-lg border text-[11px] font-black font-mono ${
-                                TIPO_BATIDA_BADGE[b.tipo]
-                              }`}
-                            >
-                              {TIPO_BATIDA_SHORT[b.tipo]} {b.hora}
+                  {exigeContratoDiarista ? (
+                    <DiaristaContratoStep
+                      key={identificado.colaborador.id}
+                      colaborador={identificado.colaborador}
+                      serverTime={serverTime}
+                      tipoEscolhido={tipoEscolhido}
+                      busy={busy}
+                      onCancel={resetFluxo}
+                      onConfirmarBatida={() =>
+                        handleConfirmarBatida(
+                          'Termo de Diarista aceito + foto no Totem'
+                        )
+                      }
+                    />
+                  ) : (
+                    <>
+                      {/* Resumo das Batidas Já Registradas Hoje */}
+                      <div className="rounded-2xl bg-slate-50/90 border border-slate-200/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <span className="block text-[10px] font-black uppercase tracking-wider text-slate-400">
+                            Marcações de Hoje (
+                            {identificado.resumo_dia.batidas.length})
+                          </span>
+                          {identificado.resumo_dia.batidas.length === 0 ? (
+                            <span className="text-xs font-bold text-slate-500">
+                              Nenhuma batida registrada hoje ainda
                             </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="sm:text-right shrink-0">
-                      <span className="block text-[10px] font-black uppercase tracking-wider text-emerald-600">
-                        Trabalhado Hoje
-                      </span>
-                      <strong className="text-lg font-black font-mono text-emerald-800 tabular-nums">
-                        {identificado.resumo_dia.horas_trabalhadas_fmt}
-                      </strong>
-                    </div>
-                  </div>
-
-                  {/* Seleção Visual dos 4 Turnos */}
-                  <div className="space-y-2">
-                    <span className="block text-[11px] font-black uppercase tracking-wider text-slate-500">
-                      Confirme ou altere o tipo da batida
-                    </span>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                      {TIPOS_ORDER.map(({ tipo, icon: Icon }) => {
-                        const selected = tipoEscolhido === tipo;
-                        const suggested =
-                          identificado.resumo_dia.proxima_batida === tipo;
-
-                        return (
-                          <button
-                            key={tipo}
-                            type="button"
-                            onClick={() => setTipoEscolhido(tipo)}
-                            className={`flex flex-col items-start p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
-                              selected
-                                ? 'bg-slate-900 text-white border-slate-900 shadow-md'
-                                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between w-full">
-                              <Icon
-                                className={`w-4 h-4 ${
-                                  selected
-                                    ? 'text-emerald-400'
-                                    : 'text-slate-500'
-                                }`}
-                              />
-                              {suggested && (
+                          ) : (
+                            <div className="flex flex-wrap gap-1.5">
+                              {identificado.resumo_dia.batidas.map((b) => (
                                 <span
-                                  className={`text-[9px] font-black px-1.5 py-0.5 rounded-md ${
-                                    selected
-                                      ? 'bg-emerald-500/20 text-emerald-300'
-                                      : 'bg-emerald-100 text-emerald-700'
+                                  key={b.id}
+                                  className={`px-2 py-0.5 rounded-lg border text-[11px] font-black font-mono ${
+                                    TIPO_BATIDA_BADGE[b.tipo]
                                   }`}
                                 >
-                                  Próx.
+                                  {TIPO_BATIDA_SHORT[b.tipo]} {b.hora}
                                 </span>
-                              )}
+                              ))}
                             </div>
+                          )}
+                        </div>
 
-                            <span className="text-xs font-black mt-2.5 leading-tight">
-                              {TIPO_BATIDA_LABELS[tipo]}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                        <div className="sm:text-right shrink-0">
+                          <span className="block text-[10px] font-black uppercase tracking-wider text-emerald-600">
+                            Trabalhado Hoje
+                          </span>
+                          <strong className="text-lg font-black font-mono text-emerald-800 tabular-nums">
+                            {identificado.resumo_dia.horas_trabalhadas_fmt}
+                          </strong>
+                        </div>
+                      </div>
 
-                  {/* Ações Finais */}
-                  <div className="grid grid-cols-3 gap-3 pt-2">
-                    <button
-                      type="button"
-                      onClick={resetFluxo}
-                      className="py-4 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-black text-slate-700 transition-colors cursor-pointer"
-                    >
-                      Cancelar
-                    </button>
+                      {/* Seleção Visual dos 4 Turnos */}
+                      <div className="space-y-2">
+                        <span className="block text-[11px] font-black uppercase tracking-wider text-slate-500">
+                          Confirme ou altere o tipo da batida
+                        </span>
 
-                    <motion.button
-                      whileTap={{ scale: 0.985 }}
-                      type="button"
-                      disabled={busy}
-                      onClick={handleConfirmarBatida}
-                      className="col-span-2 py-4 px-5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-60 text-white text-sm font-black shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2.5 transition-all cursor-pointer"
-                    >
-                      <Fingerprint className="w-5 h-5 shrink-0" />
-                      <span className="truncate">
-                        {busy
-                          ? 'Registrando...'
-                          : `Confirmar ${TIPO_BATIDA_LABELS[tipoEscolhido]}`}
-                      </span>
-                    </motion.button>
-                  </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                          {TIPOS_ORDER.map(({ tipo, icon: Icon }) => {
+                            const selected = tipoEscolhido === tipo;
+                            const suggested =
+                              identificado.resumo_dia.proxima_batida === tipo;
+
+                            return (
+                              <button
+                                key={tipo}
+                                type="button"
+                                onClick={() => setTipoEscolhido(tipo)}
+                                className={`flex flex-col items-start p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                                  selected
+                                    ? 'bg-slate-900 text-white border-slate-900 shadow-md'
+                                    : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between w-full">
+                                  <Icon
+                                    className={`w-4 h-4 ${
+                                      selected
+                                        ? 'text-emerald-400'
+                                        : 'text-slate-500'
+                                    }`}
+                                  />
+                                  {suggested && (
+                                    <span
+                                      className={`text-[9px] font-black px-1.5 py-0.5 rounded-md ${
+                                        selected
+                                          ? 'bg-emerald-500/20 text-emerald-300'
+                                          : 'bg-emerald-100 text-emerald-700'
+                                      }`}
+                                    >
+                                      Próx.
+                                    </span>
+                                  )}
+                                </div>
+
+                                <span className="text-xs font-black mt-2.5 leading-tight">
+                                  {TIPO_BATIDA_LABELS[tipo]}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Ações Finais */}
+                      <div className="grid grid-cols-3 gap-3 pt-2">
+                        <button
+                          type="button"
+                          onClick={resetFluxo}
+                          className="py-4 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-black text-slate-700 transition-colors cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+
+                        <motion.button
+                          whileTap={{ scale: 0.985 }}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleConfirmarBatida()}
+                          className="col-span-2 py-4 px-5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-60 text-white text-sm font-black shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2.5 transition-all cursor-pointer"
+                        >
+                          <Fingerprint className="w-5 h-5 shrink-0" />
+                          <span className="truncate">
+                            {busy
+                              ? 'Registrando...'
+                              : `Confirmar ${TIPO_BATIDA_LABELS[tipoEscolhido]}`}
+                          </span>
+                        </motion.button>
+                      </div>
+                    </>
+                  )}
                 </motion.div>
               ) : (
-                /* TELA 1: ENTRADA POR PIN OU CRACHÁ QR CODE */
+                /* TELA 1: ENTRADA DIRETA POR CPF */
                 <motion.div
                   key="entrada"
                   initial={{ opacity: 0 }}
@@ -599,187 +703,91 @@ export default function TotemKioskView() {
                   exit={{ opacity: 0 }}
                   className="flex-1 bg-white border border-slate-200/90 rounded-3xl p-5 sm:p-7 shadow-xs flex flex-col justify-between space-y-5"
                 >
-                  {/* Seletor PIN vs QR Code */}
-                  <div className="grid grid-cols-2 gap-1.5 p-1.5 bg-slate-100 rounded-2xl border border-slate-200/80">
-                    <button
-                      type="button"
-                      onClick={() => setMode('pin')}
-                      className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                        mode === 'pin'
-                          ? 'bg-slate-900 text-white shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      <KeyRound
-                        className={`w-4 h-4 ${
-                          mode === 'pin' ? 'text-amber-400' : 'text-slate-500'
-                        }`}
-                      />
-                      <span>PIN Numérico</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setMode('qr')}
-                      className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                        mode === 'qr'
-                          ? 'bg-slate-900 text-white shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      <QrCode
-                        className={`w-4 h-4 ${
-                          mode === 'qr' ? 'text-emerald-400' : 'text-slate-500'
-                        }`}
-                      />
-                      <span>Crachá QR Code</span>
-                    </button>
-                  </div>
-
-                  {mode === 'pin' ? (
-                    <div className="space-y-4">
-                      {/* Visor Moderno do PIN */}
-                      <div className="h-15 rounded-2xl bg-slate-50 border border-slate-200/90 px-4 flex items-center justify-center gap-3">
-                        {pin.length === 0 ? (
-                          <span className="text-xs font-bold text-slate-400">
-                            Digite seu PIN de 4 a 6 dígitos
+                  <div className="space-y-4 my-auto">
+                    {/* Visor Moderno do CPF */}
+                    <div className="h-15 rounded-2xl bg-slate-50 border border-slate-200/90 px-4 flex items-center justify-between gap-3">
+                      {cpf.length === 0 ? (
+                        <span className="w-full text-center text-xs font-bold text-slate-400">
+                          Digite os 11 números do seu CPF
+                        </span>
+                      ) : (
+                        <>
+                          <span className="w-12" />
+                          <span className="text-xl sm:text-2xl font-black font-mono tracking-wider text-slate-900 tabular-nums">
+                            {formatCpf(cpf)}
                           </span>
-                        ) : (
-                          <div className="flex items-center gap-2.5">
-                            {Array.from({ length: Math.max(4, pin.length) }).map(
-                              (_, i) => {
-                                const filled = i < pin.length;
-                                return (
-                                  <span
-                                    key={i}
-                                    className={`w-3.5 h-3.5 rounded-full transition-all ${
-                                      filled
-                                        ? 'bg-slate-900 scale-110'
-                                        : 'bg-slate-200'
-                                    }`}
-                                  />
-                                );
-                              }
-                            )}
-                          </div>
-                        )}
-                      </div>
+                          <span
+                            className={`w-12 text-right text-[10px] font-black font-mono px-2 py-0.5 rounded-lg ${
+                              cpf.length === 11
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : 'bg-slate-200/80 text-slate-600'
+                            }`}
+                          >
+                            {cpf.length}/11
+                          </span>
+                        </>
+                      )}
+                    </div>
 
-                      {/* Teclado Touch Light Mode */}
-                      <div className="grid grid-cols-3 gap-2.5">
-                        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(
-                          (n) => (
-                            <button
-                              key={n}
-                              type="button"
-                              onClick={() => handleDigit(n)}
-                              className="h-13 sm:h-15 rounded-2xl bg-slate-50 hover:bg-slate-100 active:bg-slate-900 active:text-white border border-slate-200/90 text-xl sm:text-2xl font-black font-mono text-slate-900 shadow-2xs transition-all cursor-pointer"
-                            >
-                              {n}
-                            </button>
-                          )
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => setPin('')}
-                          className="h-13 sm:h-15 rounded-2xl bg-white hover:bg-red-50 hover:text-red-600 hover:border-red-200 border border-slate-200 text-xs font-black text-slate-500 transition-all cursor-pointer"
-                        >
-                          Limpar
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleDigit('0')}
-                          className="h-13 sm:h-15 rounded-2xl bg-slate-50 hover:bg-slate-100 active:bg-slate-900 active:text-white border border-slate-200/90 text-xl sm:text-2xl font-black font-mono text-slate-900 shadow-2xs transition-all cursor-pointer"
-                        >
-                          0
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setPin((p) => p.slice(0, -1))}
-                          className="h-13 sm:h-15 rounded-2xl bg-white hover:bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 transition-all cursor-pointer"
-                          aria-label="Apagar dígito"
-                        >
-                          <Delete className="w-5 h-5" />
-                        </button>
-                      </div>
+                    {/* Teclado Touch Light Mode */}
+                    <div className="grid grid-cols-3 gap-2.5">
+                      {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(
+                        (n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => handleDigit(n)}
+                            className="h-13 sm:h-15 rounded-2xl bg-slate-50 hover:bg-slate-100 active:bg-slate-900 active:text-white border border-slate-200/90 text-xl sm:text-2xl font-black font-mono text-slate-900 shadow-2xs transition-all cursor-pointer"
+                          >
+                            {n}
+                          </button>
+                        )
+                      )}
 
                       <button
                         type="button"
-                        disabled={pin.length < 4 || busy}
-                        onClick={handleIdentificarPin}
-                        className="w-full py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white font-black text-sm shadow-md flex items-center justify-center gap-2.5 transition-all cursor-pointer"
+                        onClick={() => setCpf('')}
+                        className="h-13 sm:h-15 rounded-2xl bg-white hover:bg-red-50 hover:text-red-600 hover:border-red-200 border border-slate-200 text-xs font-black text-slate-500 transition-all cursor-pointer"
                       >
-                        <Fingerprint
-                          className={`w-5 h-5 ${
-                            pin.length >= 4
-                              ? 'text-emerald-400'
-                              : 'text-slate-400'
-                          }`}
-                        />
-                        <span>
-                          {busy ? 'Identificando...' : 'Identificar Colaborador'}
-                        </span>
+                        Limpar
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDigit('0')}
+                        className="h-13 sm:h-15 rounded-2xl bg-slate-50 hover:bg-slate-100 active:bg-slate-900 active:text-white border border-slate-200/90 text-xl sm:text-2xl font-black font-mono text-slate-900 shadow-2xs transition-all cursor-pointer"
+                      >
+                        0
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setCpf((c) => c.slice(0, -1))}
+                        className="h-13 sm:h-15 rounded-2xl bg-white hover:bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 transition-all cursor-pointer"
+                        aria-label="Apagar dígito"
+                      >
+                        <Delete className="w-5 h-5" />
                       </button>
                     </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {/* Área da Câmera */}
-                      <div className="relative rounded-2xl overflow-hidden bg-slate-900 border border-slate-200 aspect-video flex items-center justify-center">
-                        <video
-                          ref={videoRef}
-                          muted
-                          playsInline
-                          className="w-full h-full object-cover"
-                        />
-                        <div className="pointer-events-none absolute inset-6 border-2 border-dashed border-emerald-400/80 rounded-2xl" />
 
-                        {cameraSupported && !cameraError && (
-                          <span className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-slate-900/80 backdrop-blur-xs text-[10px] font-black text-emerald-300">
-                            Posicione o QR Code do crachá na moldura
-                          </span>
-                        )}
-
-                        {(!cameraSupported || cameraError) && (
-                          <div className="absolute inset-0 bg-slate-50 p-6 flex flex-col items-center justify-center text-center space-y-2.5">
-                            <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-slate-400 shadow-2xs">
-                              <Camera className="w-6 h-6" />
-                            </div>
-                            <p className="text-xs font-medium text-slate-600 max-w-xs leading-relaxed">
-                              {cameraError}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Entrada compatível com Leitor QR USB (Keyboard Wedge) */}
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          void handleIdentificarQr(qrInput);
-                        }}
-                        className="flex flex-col sm:flex-row gap-2"
-                      >
-                        <input
-                          type="text"
-                          autoFocus
-                          value={qrInput}
-                          onChange={(e) => setQrInput(e.target.value)}
-                          placeholder="Leitor QR USB ou código do crachá (IMP-QR-...)"
-                          className="flex-1 px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-slate-900 focus:outline-none"
-                        />
-                        <button
-                          type="submit"
-                          disabled={!qrInput.trim() || busy}
-                          className="px-6 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-black transition-all cursor-pointer"
-                        >
-                          {busy ? 'Validando...' : 'Validar Crachá'}
-                        </button>
-                      </form>
-                    </div>
-                  )}
+                    <button
+                      type="button"
+                      disabled={cpf.length !== 11 || busy}
+                      onClick={handleIdentificarCpf}
+                      className="w-full py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white font-black text-sm shadow-md flex items-center justify-center gap-2.5 transition-all cursor-pointer"
+                    >
+                      <Fingerprint
+                        className={`w-5 h-5 ${
+                          cpf.length === 11
+                            ? 'text-emerald-400'
+                            : 'text-slate-400'
+                        }`}
+                      />
+                      <span>
+                        {busy ? 'Identificando...' : 'Identificar Colaborador'}
+                      </span>
+                    </button>
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>

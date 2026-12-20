@@ -28,11 +28,51 @@ export const TIPO_BATIDA_BADGE: Record<TipoBatida, string> = {
 
 export const ORIGEM_BATIDA_LABELS: Record<OrigemBatida, string> = {
   web: 'Sistema Web',
-  totem_pin: 'Totem PIN',
+  totem_pin: 'Totem CPF',
   totem_qr: 'Totem QR Code',
   manual: 'Manual (ADM)',
   ajuste: 'Ajuste Aprovado',
 };
+
+export function formatCpf(value?: string | null): string {
+  const digits = (value ?? '').replace(/\D/g, '').slice(0, 11);
+  if (!digits) return '';
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
+  if (digits.length <= 9) {
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
+  }
+  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
+}
+
+export function maskCpfPrivacy(value?: string | null): string {
+  const digits = (value ?? '').replace(/\D/g, '');
+  if (digits.length !== 11) return '•••.•••.•••-••';
+  return `•••.${digits.slice(3, 6)}.${digits.slice(6, 9)}-••`;
+}
+
+export function isValidCpf(value: string): boolean {
+  const digits = value.replace(/\D/g, '');
+  if (digits.length !== 11 || /^(\d)\1{10}$/.test(digits)) {
+    return false;
+  }
+
+  let sum = 0;
+  for (let i = 0; i < 9; i++) {
+    sum += Number(digits[i]) * (10 - i);
+  }
+  let check1 = (sum * 10) % 11;
+  if (check1 === 10) check1 = 0;
+  if (check1 !== Number(digits[9])) return false;
+
+  sum = 0;
+  for (let i = 0; i < 10; i++) {
+    sum += Number(digits[i]) * (11 - i);
+  }
+  let check2 = (sum * 10) % 11;
+  if (check2 === 10) check2 = 0;
+  return check2 === Number(digits[10]);
+}
 
 export const STATUS_DIA_META: Record<
   StatusDiaPonto,

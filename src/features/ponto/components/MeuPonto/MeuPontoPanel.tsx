@@ -6,10 +6,10 @@ import { QRCodeSVG } from 'qrcode.react';
 import {
   Clock,
   Coffee,
+  CreditCard,
   Eye,
   EyeOff,
   Fingerprint,
-  KeyRound,
   LogIn,
   LogOut,
   Play,
@@ -23,7 +23,9 @@ import {
   STATUS_DIA_META,
   TIPO_BATIDA_BADGE,
   TIPO_BATIDA_LABELS,
+  formatCpf,
   formatSecondsToHoursMinutes,
+  maskCpfPrivacy,
 } from '../../utils/pontoFormatters';
 import type { MeuHojeData, TipoBatida } from '../../types';
 
@@ -266,7 +268,7 @@ export function MeuPontoPanel({
           )}
         </div>
 
-        {/* Card Meu PIN & QR Code para o Tablet da Loja */}
+        {/* Card Meu CPF & QR Code para o Tablet da Loja */}
         <div className="bg-white border border-slate-200/80 rounded-3xl p-6 shadow-xs flex flex-col justify-between space-y-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs font-black text-slate-900">
@@ -274,7 +276,7 @@ export function MeuPontoPanel({
               <span>Meu Acesso no Tablet da Loja</span>
             </div>
             <p className="text-[11px] text-slate-500">
-              Use seu QR Code ou PIN numérico para bater o ponto sem login no
+              Use seu QR Code ou digite seu CPF para bater o ponto sem login no
               totem da loja.
             </p>
           </div>
@@ -291,28 +293,36 @@ export function MeuPontoPanel({
 
               <div className="w-full rounded-2xl bg-slate-50 border border-slate-200 p-3 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <KeyRound className="w-4 h-4 text-slate-500" />
+                  <CreditCard className="w-4 h-4 text-slate-500 shrink-0" />
                   <div>
                     <div className="text-[10px] font-bold uppercase text-slate-400">
-                      Meu PIN Numérico
+                      Meu CPF (Totem)
                     </div>
-                    <div className="text-base font-black tracking-widest text-slate-900 tabular-nums">
-                      {showPin ? colab.credencial.pin : '••••'}
-                    </div>
+                    {colab.cpf ? (
+                      <div className="text-sm font-black font-mono tracking-wider text-slate-900 tabular-nums">
+                        {showPin ? formatCpf(colab.cpf) : maskCpfPrivacy(colab.cpf)}
+                      </div>
+                    ) : (
+                      <div className="text-xs font-bold text-amber-600">
+                        CPF não cadastrado
+                      </div>
+                    )}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowPin((s) => !s)}
-                  className="p-2 rounded-xl hover:bg-slate-200/70 text-slate-600 transition-colors cursor-pointer"
-                  title={showPin ? 'Ocultar PIN' : 'Mostrar PIN'}
-                >
-                  {showPin ? (
-                    <EyeOff className="w-4 h-4" />
-                  ) : (
-                    <Eye className="w-4 h-4" />
-                  )}
-                </button>
+                {colab.cpf && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPin((s) => !s)}
+                    className="p-2 rounded-xl hover:bg-slate-200/70 text-slate-600 transition-colors cursor-pointer"
+                    title={showPin ? 'Ocultar CPF' : 'Mostrar CPF'}
+                  >
+                    {showPin ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                )}
               </div>
             </div>
           ) : (

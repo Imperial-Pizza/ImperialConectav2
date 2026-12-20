@@ -37,6 +37,7 @@ export interface ColaboradorPonto {
   user_id: number | null;
   matricula: string | null;
   nome: string;
+  cpf?: string | null;
   cargo: string;
   email: string | null;
   telefone: string;
@@ -181,4 +182,39 @@ export interface RegistroBatidaResult {
   colaborador: ColaboradorPonto;
   resumo_dia: ResumoDiaPonto;
   servidor_agora: string;
+}
+
+export type TotemRedeMotivo =
+  | 'authorized_wifi'
+  | 'unrestricted'
+  | 'not_configured'
+  | 'wrong_wifi';
+
+export interface TotemRedeConfig {
+  ativo: boolean;
+  configurado: boolean;
+  nome_rede: string;
+  allowed_ipv4: string | null;
+  allowed_ipv6_prefix: string | null;
+  allowed_extra_ips: string;
+  updated_by: string | null;
+  updated_at: string | null;
+}
+
+export interface TotemRedeAdminData {
+  config: TotemRedeConfig;
+  ip_atual: string;
+  esta_na_rede_autorizada: boolean;
+  motivo: TotemRedeMotivo;
+}
+
+export interface TotemClockResponse {
+  servidor_agora: string;
+  timestamp_ms: number;
+  timezone: string;
+  rede_autorizada: boolean;
+  rede_motivo: TotemRedeMotivo;
+  rede_nome: string;
+  rede_mensagem: string;
+  ip_verificado: string;
 }

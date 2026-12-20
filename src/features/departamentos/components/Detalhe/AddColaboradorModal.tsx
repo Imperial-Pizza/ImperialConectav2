@@ -62,7 +62,7 @@ const STEPS: { id: WizardStep; title: string; subtitle: string }[] = [
   {
     id: 1,
     title: 'Dados Pessoais',
-    subtitle: 'Nome, contato e senha',
+    subtitle: 'Nome, CPF, contato e senha',
   },
   {
     id: 2,
@@ -121,6 +121,29 @@ function formatCpfInput(value: string): string {
   return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
 }
 
+function isValidCpf(value: string): boolean {
+  const digits = value.replace(/\D/g, '');
+  if (digits.length !== 11 || /^(\d)\1{10}$/.test(digits)) {
+    return false;
+  }
+
+  let sum = 0;
+  for (let i = 0; i < 9; i++) {
+    sum += Number(digits[i]) * (10 - i);
+  }
+  let check1 = (sum * 10) % 11;
+  if (check1 === 10) check1 = 0;
+  if (check1 !== Number(digits[9])) return false;
+
+  sum = 0;
+  for (let i = 0; i < 10; i++) {
+    sum += Number(digits[i]) * (11 - i);
+  }
+  let check2 = (sum * 10) % 11;
+  if (check2 === 10) check2 = 0;
+  return check2 === Number(digits[10]);
+}
+
 function formatTelefoneInput(value: string): string {
   const digits = value.replace(/\D/g, '').slice(0, 11);
   if (digits.length === 0) return '';
@@ -161,6 +184,7 @@ export function AddColaboradorModal({
 
   // Etapa 1: Dados Pessoais & Acesso
   const [nome, setNome] = useState('');
+  const [cpf, setCpf] = useState('');
   const [cargo, setCargo] = useState('');
   const [email, setEmail] = useState('');
   const [telefone, setTelefone] = useState('');
@@ -280,6 +304,7 @@ export function AddColaboradorModal({
   const resetForm = () => {
     setStep(1);
     setNome('');
+    setCpf('');
     setCargo('');
     setEmail('');
     setTelefone('');
@@ -314,12 +339,21 @@ export function AddColaboradorModal({
 
   const validateStep1 = (): boolean => {
     const cleanNome = nome.trim();
+    const cleanCpfDigits = cpf.replace(/\D/g, '');
     const cleanEmail = email.trim().toLowerCase();
     const cleanPassword = password.trim();
     const cleanTelefoneDigits = telefone.replace(/\D/g, '');
 
     if (!cleanNome || cleanNome.length < 2) {
       toast.error('Informe o nome completo do colaborador (mínimo 2 caracteres).');
+      return false;
+    }
+    if (!cleanCpfDigits) {
+      toast.error('Informe o CPF do colaborador (campo obrigatório).');
+      return false;
+    }
+    if (cleanCpfDigits.length !== 11 || !isValidCpf(cleanCpfDigits)) {
+      toast.error('Informe um CPF válido para o colaborador.');
       return false;
     }
     if (
@@ -352,9 +386,12 @@ export function AddColaboradorModal({
   };
 
   const validateStep2 = (): boolean => {
-    const cleanCpf = titularCpf.replace(/\D/g, '');
-    if (cleanCpf !== '' && cleanCpf.length !== 11) {
-      toast.error('O CPF do titular deve conter 11 dígitos.');
+    const cleanTitularCpf = titularCpf.replace(/\D/g, '');
+    if (
+      cleanTitularCpf !== '' &&
+      (cleanTitularCpf.length !== 11 || !isValidCpf(cleanTitularCpf))
+    ) {
+      toast.error('Informe um CPF válido (11 dígitos) para o titular da conta.');
       return false;
     }
     return true;
@@ -365,6 +402,9 @@ export function AddColaboradorModal({
       if (!validateStep1()) return;
       if (!titularNome.trim()) {
         setTitularNome(nome.trim());
+      }
+      if (!titularCpf.trim()) {
+        setTitularCpf(cpf);
       }
       setStep(2);
     } else if (step === 2) {
@@ -388,6 +428,9 @@ export function AddColaboradorModal({
     if (target === 2 && validateStep1()) {
       if (!titularNome.trim()) {
         setTitularNome(nome.trim());
+      }
+      if (!titularCpf.trim()) {
+        setTitularCpf(cpf);
       }
       setStep(2);
     } else if (
@@ -413,8 +456,9 @@ export function AddColaboradorModal({
 
   const handleAutofillPix = (tipo: 'cpf' | 'email' | 'telefone' | 'aleatoria') => {
     setTipoChavePix(tipo);
-    if (tipo === 'cpf' && titularCpf.trim()) {
-      setChavePix(titularCpf.trim());
+    const cpfParaPix = titularCpf.trim() || cpf.trim();
+    if (tipo === 'cpf' && cpfParaPix) {
+      setChavePix(cpfParaPix);
     } else if (tipo === 'email' && email.trim()) {
       setChavePix(email.trim().toLowerCase());
     } else if (tipo === 'telefone' && telefone.trim()) {
@@ -436,7 +480,8 @@ export function AddColaboradorModal({
     const cleanEmail = email.trim().toLowerCase();
     const cleanCargo = cargo.trim();
     const cleanTelefone = telefone.trim();
-    const cleanCpf = titularCpf.replace(/\D/g, '');
+    const cleanCpf = cpf.replace(/\D/g, '');
+    const cleanTitularCpf = titularCpf.replace(/\D/g, '') || cleanCpf;
     const valorNumerico = parseBrlCurrencyToNumber(valorRemuneracao);
 
     const hasBankInfo =
@@ -449,6 +494,7 @@ export function AddColaboradorModal({
     try {
       await criarColaboradorNoDepartamento({
         nome: cleanNome,
+        cpf: cleanCpf,
         cargo: cleanCargo || 'Colaborador',
         ...(hasLoginCredentials
           ? {
@@ -461,7 +507,6 @@ export function AddColaboradorModal({
             }
           : {}),
         telefone: cleanTelefone,
-        ...(cleanCpf.length === 11 ? { cpf: cleanCpf } : {}),
         departamento_id: departamento.id,
         tipo_contratacao: modalidadeRemuneracao === 'diarista' ? 'diarista' : 'clt',
         modalidade_remuneracao: modalidadeRemuneracao,
@@ -483,7 +528,7 @@ export function AddColaboradorModal({
                 tipo_chave_pix: chavePix.trim() ? tipoChavePix : '',
                 chave_pix: chavePix.trim(),
                 titular_nome: titularNome.trim() || cleanNome,
-                titular_cpf: cleanCpf,
+                titular_cpf: cleanTitularCpf,
               },
             }
           : {}),
@@ -660,30 +705,62 @@ export function AddColaboradorModal({
                         </span>
                       </div>
 
-                      {/* Nome Completo */}
-                      <div>
-                        <label
-                          htmlFor="colab-nome"
-                          className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5"
-                        >
-                          <User className="w-3.5 h-3.5 text-slate-400" />
-                          <span>Nome Completo do Colaborador *</span>
-                        </label>
-                        <input
-                          id="colab-nome"
-                          type="text"
-                          value={nome}
-                          onChange={(e) => setNome(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              handleNextStep();
+                      {/* Nome Completo e CPF Obrigatório */}
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                        <div className="sm:col-span-7">
+                          <label
+                            htmlFor="colab-nome"
+                            className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5"
+                          >
+                            <User className="w-3.5 h-3.5 text-slate-400" />
+                            <span>Nome Completo do Colaborador *</span>
+                          </label>
+                          <input
+                            id="colab-nome"
+                            type="text"
+                            required
+                            value={nome}
+                            onChange={(e) => setNome(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleNextStep();
+                              }
+                            }}
+                            placeholder="Ex: Carlos Oliveira"
+                            className={inputClass}
+                            autoFocus
+                          />
+                        </div>
+
+                        <div className="sm:col-span-5">
+                          <label
+                            htmlFor="colab-cpf"
+                            className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5"
+                          >
+                            <CreditCard className="w-3.5 h-3.5 text-slate-400" />
+                            <span>CPF do Colaborador *</span>
+                          </label>
+                          <input
+                            id="colab-cpf"
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={14}
+                            required
+                            value={cpf}
+                            onChange={(e) =>
+                              setCpf(formatCpfInput(e.target.value))
                             }
-                          }}
-                          placeholder="Ex: Carlos Oliveira"
-                          className={inputClass}
-                          autoFocus
-                        />
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleNextStep();
+                              }
+                            }}
+                            placeholder="000.000.000-00"
+                            className={`${inputClass} font-mono`}
+                          />
+                        </div>
                       </div>
 
                       {/* Cargo e Telefone */}
@@ -1098,7 +1175,7 @@ export function AddColaboradorModal({
                             <span className="text-[10px] font-bold text-emerald-700">
                               Usar do cadastro:
                             </span>
-                            {titularCpf && (
+                            {(titularCpf || cpf) && (
                               <button
                                 type="button"
                                 onClick={() => handleAutofillPix('cpf')}

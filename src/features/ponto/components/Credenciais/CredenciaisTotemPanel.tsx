@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
 import {
+  AlertCircle,
+  CreditCard,
   ExternalLink,
-  KeyRound,
+  Pencil,
   Printer,
   QrCode,
-  RefreshCw,
   Search,
   Tablet,
   X,
@@ -17,6 +18,8 @@ import {
 import toast from 'react-hot-toast';
 import { Portal } from '@/components/ui/Portal';
 import { pontoApi } from '../../apis/pontoApi';
+import { formatCpf, isValidCpf } from '../../utils/pontoFormatters';
+import { TotemWifiLockCard } from './TotemWifiLockCard';
 import type { ColaboradorPonto } from '../../types';
 
 interface CredenciaisTotemPanelProps {
@@ -32,11 +35,11 @@ export function CredenciaisTotemPanel({
 }: CredenciaisTotemPanelProps) {
   const [busca, setBusca] = useState('');
   const [badgeColab, setBadgeColab] = useState<ColaboradorPonto | null>(null);
-  const [pinModalColab, setPinModalColab] = useState<ColaboradorPonto | null>(
+  const [cpfModalColab, setCpfModalColab] = useState<ColaboradorPonto | null>(
     null
   );
-  const [novoPin, setNovoPin] = useState('');
-  const [savingPin, setSavingPin] = useState(false);
+  const [novoCpf, setNovoCpf] = useState('');
+  const [savingCpf, setSavingCpf] = useState(false);
 
   useEffect(() => {
     onReload().catch(() => {});
@@ -45,40 +48,55 @@ export function CredenciaisTotemPanel({
   const filtered = useMemo(() => {
     const q = busca.trim().toLowerCase();
     if (!q) return funcionarios;
-    return funcionarios.filter((f) =>
-      `${f.nome} ${f.cargo} ${f.departamento_nome} ${f.credencial?.pin ?? ''}`
+    const qDigits = q.replace(/\D/g, '');
+    return funcionarios.filter((f) => {
+      const rawCpf = (f.cpf ?? '').replace(/\D/g, '');
+      const fmtCpf = formatCpf(f.cpf);
+      const textMatch = `${f.nome} ${f.cargo} ${f.departamento_nome} ${fmtCpf}`
         .toLowerCase()
-        .includes(q)
-    );
+        .includes(q);
+      const cpfMatch = qDigits.length >= 3 && rawCpf.includes(qDigits);
+      return textMatch || cpfMatch;
+    });
   }, [funcionarios, busca]);
 
-  const handleSalvarPin = async (e: React.FormEvent) => {
+  const handleSalvarCpf = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!pinModalColab) return;
-    setSavingPin(true);
-    try {
-      const cred = await pontoApi.atualizarPinColaborador(
-        pinModalColab.id,
-        novoPin
-      );
-      toast.success(`Novo PIN de ${pinModalColab.nome}: ${cred.pin}`);
-      setPinModalColab(null);
-      setNovoPin('');
-      await onReload();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Erro ao atualizar PIN.');
-    } finally {
-      setSavingPin(false);
-    }
-  };
+    if (!cpfModalColab) return;
 
-  const handleGerarPinAleatorio = async (colab: ColaboradorPonto) => {
+    const cleanCpf = novoCpf.replace(/\D/g, '');
+    if (!cleanCpf) {
+      toast.error('Informe o CPF do colaborador.');
+      return;
+    }
+    if (cleanCpf.length !== 11 || !isValidCpf(cleanCpf)) {
+      toast.error('Informe um CPF válido contendo 11 dígitos.');
+      return;
+    }
+
+    setSavingCpf(true);
     try {
-      const cred = await pontoApi.atualizarPinColaborador(colab.id);
-      toast.success(`PIN aleatório gerado para ${colab.nome}: ${cred.pin}`);
+      const updated = await pontoApi.atualizarCpfColaborador(
+        cpfModalColab.id,
+        cleanCpf
+      );
+      toast.success(
+        `CPF de ${cpfModalColab.nome} salvo: ${formatCpf(updated.cpf ?? cleanCpf)}`
+      );
+      setCpfModalColab(null);
+      setNovoCpf('');
       await onReload();
+      setBadgeColab((prev) =>
+        prev && prev.id === cpfModalColab.id
+          ? { ...prev, cpf: updated.cpf ?? cleanCpf }
+          : prev
+      );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Erro ao gerar PIN.');
+      toast.error(
+        err instanceof Error ? err.message : 'Erro ao atualizar CPF.'
+      );
+    } finally {
+      setSavingCpf(false);
     }
   };
 
@@ -118,10 +136,10 @@ export function CredenciaisTotemPanel({
             <span>Quiosque / Tablet da Pizzaria</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-black">
-            Credenciais PIN & Crachás QR Code
+            Acesso por CPF & Crachás QR Code
           </h1>
           <p className="text-xs text-slate-300 leading-relaxed">
-            Todos os funcionários cadastrados no KodyVera Auth já recebem automaticamente um PIN numérico único e um QR Code para bater o ponto sem login no tablet da loja.
+            Os funcionários batem o ponto sem login no tablet da loja digitando os 11 números do próprio CPF cadastrado ou aproximando o Crachá QR Code.
           </p>
         </div>
 
@@ -135,6 +153,9 @@ export function CredenciaisTotemPanel({
         </Link>
       </div>
 
+      {/* Trava de Rede Wi-Fi Exclusiva do Totem */}
+      <TotemWifiLockCard />
+
       {/* Busca */}
       <div className="bg-white border border-slate-200/80 rounded-3xl p-4 shadow-xs">
         <div className="relative w-full">
@@ -143,7 +164,7 @@ export function CredenciaisTotemPanel({
             type="search"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar por nome, departamento ou PIN..."
+            placeholder="Buscar por nome, departamento ou CPF..."
             className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-slate-200 text-xs font-medium focus:border-red-600 focus:outline-none"
           />
         </div>
@@ -182,37 +203,44 @@ export function CredenciaisTotemPanel({
               </span>
             </div>
 
-            <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <KeyRound className="w-4 h-4 text-teal-600" />
-                <div>
+            <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                {colab.cpf ? (
+                  <CreditCard className="w-4 h-4 text-teal-600 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
+                )}
+                <div className="min-w-0">
                   <div className="text-[10px] font-bold uppercase text-slate-400">
-                    PIN do Tablet
+                    CPF do Tablet
                   </div>
-                  <div className="text-lg font-black tracking-widest text-slate-900 tabular-nums">
-                    {colab.credencial?.pin ?? '----'}
-                  </div>
+                  {colab.cpf ? (
+                    <div className="text-base sm:text-lg font-black font-mono tracking-wider text-slate-900 tabular-nums truncate">
+                      {formatCpf(colab.cpf)}
+                    </div>
+                  ) : (
+                    <div className="text-xs font-bold text-amber-600">
+                      Sem CPF cadastrado
+                    </div>
+                  )}
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
-                    setPinModalColab(colab);
-                    setNovoPin(colab.credencial?.pin ?? '');
+                    setCpfModalColab(colab);
+                    setNovoCpf(formatCpf(colab.cpf));
                   }}
-                  className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer"
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition-colors ${
+                    colab.cpf
+                      ? 'border-slate-200 bg-white hover:bg-slate-100 text-slate-700'
+                      : 'border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800'
+                  }`}
                 >
-                  Definir PIN
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleGerarPinAleatorio(colab)}
-                  className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 cursor-pointer"
-                  title="Gerar novo PIN aleatório"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
+                  <Pencil className="w-3 h-3" />
+                  <span>{colab.cpf ? 'Editar CPF' : 'Definir CPF'}</span>
                 </button>
               </div>
             </div>
@@ -240,8 +268,8 @@ export function CredenciaisTotemPanel({
         ))}
       </div>
 
-      {/* Modal Definir PIN */}
-      {pinModalColab && (
+      {/* Modal Definir / Alterar CPF */}
+      {cpfModalColab && (
         <Portal>
           <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
             <motion.div
@@ -251,11 +279,13 @@ export function CredenciaisTotemPanel({
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-black text-slate-900">
-                  Alterar PIN Numérico
+                  {cpfModalColab.cpf
+                    ? 'Alterar CPF do Colaborador'
+                    : 'Cadastrar CPF do Colaborador'}
                 </h3>
                 <button
                   type="button"
-                  onClick={() => setPinModalColab(null)}
+                  onClick={() => setCpfModalColab(null)}
                   className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -263,39 +293,40 @@ export function CredenciaisTotemPanel({
               </div>
 
               <p className="text-xs text-slate-500">
-                Defina um PIN exclusivo de 4 a 6 números para{' '}
-                <strong>{pinModalColab.nome}</strong>.
+                Informe o CPF válido (11 dígitos) de{' '}
+                <strong>{cpfModalColab.nome}</strong> para liberação de batida
+                no Totem da Loja.
               </p>
 
-              <form onSubmit={handleSalvarPin} className="space-y-4">
+              <form onSubmit={handleSalvarCpf} className="space-y-4">
                 <input
                   type="text"
                   inputMode="numeric"
-                  pattern="[0-9]{4,6}"
-                  maxLength={6}
-                  value={novoPin}
-                  onChange={(e) =>
-                    setNovoPin(e.target.value.replace(/\D+/g, ''))
-                  }
-                  placeholder="Ex: 4821"
+                  maxLength={14}
+                  value={novoCpf}
+                  onChange={(e) => setNovoCpf(formatCpf(e.target.value))}
+                  placeholder="000.000.000-00"
                   required
-                  className="w-full px-4 py-3 rounded-2xl border border-slate-200 text-center text-2xl font-black tracking-[0.35em] text-slate-900 focus:border-emerald-600 focus:outline-none"
+                  autoFocus
+                  className="w-full px-4 py-3 rounded-2xl border border-slate-200 text-center text-xl font-black font-mono tracking-wider text-slate-900 focus:border-emerald-600 focus:outline-none"
                 />
 
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
-                    onClick={() => setPinModalColab(null)}
+                    onClick={() => setCpfModalColab(null)}
                     className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer"
                   >
                     Cancelar
                   </button>
                   <button
                     type="submit"
-                    disabled={savingPin || novoPin.length < 4}
+                    disabled={
+                      savingCpf || novoCpf.replace(/\D/g, '').length !== 11
+                    }
                     className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-black shadow-md cursor-pointer"
                   >
-                    {savingPin ? 'Salvando...' : 'Salvar PIN'}
+                    {savingCpf ? 'Salvando...' : 'Salvar CPF'}
                   </button>
                 </div>
               </form>
@@ -349,9 +380,11 @@ export function CredenciaisTotemPanel({
                 </div>
 
                 <div className="text-[11px] font-bold text-slate-500">
-                  PIN Alternativo:{' '}
-                  <strong className="text-slate-900 tracking-widest">
-                    {badgeColab.credencial.pin}
+                  CPF no Totem:{' '}
+                  <strong className="text-slate-900 font-mono tracking-wider">
+                    {badgeColab.cpf
+                      ? formatCpf(badgeColab.cpf)
+                      : 'Pendente no cadastro'}
                   </strong>
                 </div>
               </div>

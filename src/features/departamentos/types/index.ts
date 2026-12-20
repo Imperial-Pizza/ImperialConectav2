@@ -104,6 +104,7 @@ export interface DepartamentoColaborador {
   cargo: string;
   email: string;
   telefone: string;
+  cpf?: string | null;
   avatar: string;
   hasUser: boolean;
   role: string;
@@ -135,7 +136,7 @@ export interface NovoColaboradorPayload {
   password?: string;
   cargo?: string;
   telefone?: string;
-  cpf?: string;
+  cpf: string;
   role?: string;
   departamento_id: string;
   tipo_contratacao?: 'clt' | 'diarista' | 'pj' | 'estagio' | 'temporario' | 'autonomo';

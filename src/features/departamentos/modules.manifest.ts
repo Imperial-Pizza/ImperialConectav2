@@ -211,7 +211,7 @@ export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
   {
     slug: 'ponto',
     nome: 'Batida de Ponto',
-    descricao: 'Controle de jornada, batida web, totem PIN/QR Code e espelho da equipe',
+    descricao: 'Controle de jornada, batida web, totem CPF/QR Code e espelho da equipe',
     rota: '/ponto',
     icone: 'Fingerprint',
     status: 'ativo',
@@ -222,7 +222,7 @@ export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
         slug: 'ponto:registrar',
         moduloSlug: 'ponto',
         nome: 'Bater Meu Ponto',
-        descricao: 'Relógio em tempo real, registro rápido de jornada e consulta do próprio PIN/QR Code',
+        descricao: 'Relógio em tempo real, registro rápido de jornada e consulta do próprio CPF/QR Code',
         icone: 'Fingerprint',
         acoesSuportadas: ['view', 'create'],
         extrasSuportados: [],
@@ -276,16 +276,16 @@ export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
       {
         slug: 'ponto:credenciais',
         moduloSlug: 'ponto',
-        nome: 'Totem PIN & QR Code (ADM)',
-        descricao: 'Gestão de PINs numéricos, emissão de crachás QR Code e acesso ao Totem da Loja',
+        nome: 'Totem CPF & QR Code (ADM)',
+        descricao: 'Gestão de acesso via CPF, emissão de crachás QR Code e acesso ao Totem da Loja',
         icone: 'QrCode',
         acoesSuportadas: ['view', 'edit'],
         extrasSuportados: [
-          { code: 'regenerate_pin', label: 'Alterar / Gerar PIN' },
+          { code: 'regenerate_pin', label: 'Definir / Alterar CPF' },
           { code: 'regenerate_qr', label: 'Regenerar QR Code' },
         ],
         endpoints: [
-          { method: 'PUT', path: '/api/ponto/credenciais/{id}/pin', acao: 'regenerate_pin', servico: 'ponto' },
+          { method: 'PUT', path: '/api/ponto/credenciais/{id}/cpf', acao: 'regenerate_pin', servico: 'ponto' },
           { method: 'POST', path: '/api/ponto/credenciais/{id}/regenerar-qr', acao: 'regenerate_qr', servico: 'ponto' },
         ],
       },

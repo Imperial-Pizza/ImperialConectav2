@@ -10,11 +10,73 @@ import type {
   PainelEquipeData,
   RegistroBatidaResult,
   TipoBatida,
+  TotemClockResponse,
   TotemIdentificacaoData,
+  TotemRedeAdminData,
 } from '../types';
 
 const PONTO_API_URL =
   process.env.NEXT_PUBLIC_PONTO_API_URL || 'http://localhost:8030/api';
+
+let cachedPublicIps: {
+  ipv4: string | null;
+  ipv6: string | null;
+  fetchedAt: number;
+} | null = null;
+
+export function invalidatePublicIpCache(): void {
+  cachedPublicIps = null;
+}
+
+async function fetchSingleIp(endpoint: string): Promise<string | null> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 2500);
+  try {
+    const res = await fetch(endpoint, {
+      cache: 'no-store',
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { ip?: string };
+    return data?.ip?.trim() || null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function detectPublicWifiIps(forceRefresh = false): Promise<{
+  ipv4: string | null;
+  ipv6: string | null;
+}> {
+  if (
+    !forceRefresh &&
+    cachedPublicIps &&
+    Date.now() - cachedPublicIps.fetchedAt < 12000
+  ) {
+    return {
+      ipv4: cachedPublicIps.ipv4,
+      ipv6: cachedPublicIps.ipv6,
+    };
+  }
+
+  const [ipv4Res, ipv64Res] = await Promise.all([
+    fetchSingleIp('https://api4.ipify.org?format=json'),
+    fetchSingleIp('https://api64.ipify.org?format=json'),
+  ]);
+
+  const ipv4 = ipv4Res;
+  const ipv6 = ipv64Res && ipv64Res.includes(':') ? ipv64Res : null;
+
+  cachedPublicIps = {
+    ipv4,
+    ipv6,
+    fetchedAt: Date.now(),
+  };
+
+  return { ipv4, ipv6 };
+}
 
 interface ApiEnvelope<T> {
   success: boolean;
@@ -283,6 +345,21 @@ export const pontoApi = {
     );
   },
 
+  atualizarCpfColaborador: async (
+    colaboradorId: string,
+    cpf: string
+  ): Promise<ColaboradorPonto> => {
+    const res = await fetch(
+      `${PONTO_API_URL}/ponto/credenciais/${encodeURIComponent(colaboradorId)}/cpf`,
+      {
+        method: 'PUT',
+        headers: authHeaders(),
+        body: JSON.stringify({ cpf }),
+      }
+    );
+    return unwrapAuth<ColaboradorPonto>(res, 'Erro ao atualizar CPF do colaborador.');
+  },
+
   atualizarPinColaborador: async (
     colaboradorId: string,
     pin?: string
@@ -311,45 +388,121 @@ export const pontoApi = {
     return unwrapAuth<CredencialTotem>(res, 'Erro ao regenerar QR Code.');
   },
 
+  obterRedeTotem: async (forceRefreshIp = false): Promise<TotemRedeAdminData> => {
+    const ips = await detectPublicWifiIps(forceRefreshIp);
+    const url = new URL(`${PONTO_API_URL}/ponto/rede-totem`);
+    if (ips.ipv4) url.searchParams.set('ipv4', ips.ipv4);
+    if (ips.ipv6) url.searchParams.set('ipv6', ips.ipv6);
+
+    const res = await fetch(url.toString(), {
+      headers: authHeaders(),
+    });
+    return unwrapAuth<TotemRedeAdminData>(
+      res,
+      'Erro ao carregar configuração de Wi-Fi do Totem.'
+    );
+  },
+
+  vincularWifiAtualTotem: async (
+    nomeRede?: string
+  ): Promise<TotemRedeAdminData> => {
+    const ips = await detectPublicWifiIps(true);
+    const res = await fetch(`${PONTO_API_URL}/ponto/rede-totem`, {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: JSON.stringify({
+        acao: 'vincular_atual',
+        nome_rede: nomeRede || 'Wi-Fi Imperial Pizza',
+        client_ipv4: ips.ipv4,
+        client_ipv6: ips.ipv6,
+      }),
+    });
+    return unwrapAuth<TotemRedeAdminData>(
+      res,
+      'Erro ao vincular o Wi-Fi atual ao Totem.'
+    );
+  },
+
+  atualizarConfigRedeTotem: async (payload: {
+    ativo?: boolean;
+    nome_rede?: string;
+    allowed_ipv4?: string | null;
+    allowed_ipv6_prefix?: string | null;
+    allowed_extra_ips?: string;
+  }): Promise<TotemRedeAdminData> => {
+    const ips = await detectPublicWifiIps(false);
+    const res = await fetch(`${PONTO_API_URL}/ponto/rede-totem`, {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: JSON.stringify({
+        acao: 'atualizar_config',
+        ...payload,
+        client_ipv4: ips.ipv4,
+        client_ipv6: ips.ipv6,
+      }),
+    });
+    return unwrapAuth<TotemRedeAdminData>(
+      res,
+      'Erro ao atualizar configuração de Wi-Fi do Totem.'
+    );
+  },
+
   // ===========================================================================
   // ROTAS PÚBLICAS DO TOTEM / TABLET DA LOJA (SEM LOGIN)
   // ===========================================================================
-  totemClock: async (): Promise<{
-    servidor_agora: string;
-    timestamp_ms: number;
-    timezone: string;
-  }> => {
-    const res = await fetch(`${PONTO_API_URL}/totem/clock`, {
+  totemClock: async (forceRefreshIp = false): Promise<TotemClockResponse> => {
+    const ips = await detectPublicWifiIps(forceRefreshIp);
+    const url = new URL(`${PONTO_API_URL}/totem/clock`);
+    if (ips.ipv4) url.searchParams.set('ipv4', ips.ipv4);
+    if (ips.ipv6) url.searchParams.set('ipv6', ips.ipv6);
+
+    const res = await fetch(url.toString(), {
       headers: publicHeaders(),
+      cache: 'no-store',
     });
-    return unwrapPublic(res, 'Erro ao sincronizar relógio do totem.');
+    return unwrapPublic<TotemClockResponse>(
+      res,
+      'Erro ao sincronizar relógio e rede do totem.'
+    );
   },
 
   totemIdentificar: async (payload: {
+    cpf?: string;
     pin?: string;
     qr_token?: string;
   }): Promise<TotemIdentificacaoData> => {
+    const ips = await detectPublicWifiIps(false);
     const res = await fetch(`${PONTO_API_URL}/totem/identificar`, {
       method: 'POST',
       headers: publicHeaders(),
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        ...payload,
+        client_ipv4: ips.ipv4,
+        client_ipv6: ips.ipv6,
+      }),
     });
     return unwrapPublic<TotemIdentificacaoData>(
       res,
-      'Credencial não reconhecida.'
+      'CPF ou QR Code não reconhecido.'
     );
   },
 
   totemBater: async (payload: {
+    cpf?: string;
     pin?: string;
     qr_token?: string;
     tipo?: TipoBatida;
     observacao?: string;
   }): Promise<RegistroBatidaResult> => {
+    const ips = await detectPublicWifiIps(false);
     const res = await fetch(`${PONTO_API_URL}/totem/bater`, {
       method: 'POST',
       headers: publicHeaders(),
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        ...payload,
+        client_ipv4: ips.ipv4,
+        client_ipv6: ips.ipv6,
+      }),
     });
     return unwrapPublic<RegistroBatidaResult>(
       res,

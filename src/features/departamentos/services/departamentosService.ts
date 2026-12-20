@@ -82,6 +82,13 @@ export async function updateRemuneracaoColaborador(
   });
 }
 
+export async function updateCpfColaborador(
+  colaboradorId: string,
+  cpf: string
+) {
+  return departamentosApi.atualizarCpfColaborador(colaboradorId, cpf);
+}
+
 export function exportarDepartamentosCsv(items: Departamento[]): void {
   if (typeof window === 'undefined' || items.length === 0) return;
 
