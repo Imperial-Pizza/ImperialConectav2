@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useAutoRefresh } from '@/lib/hooks/useAutoRefresh';
 import {
   createFornecedor,
   deleteFornecedor as deleteFornecedorService,
@@ -23,22 +24,35 @@ export function useFornecedores() {
   const [statusFilter, setStatusFilter] = useState<FornecedorStatusFilter>('todos');
   const [viewMode, setViewMode] = useState<EstoqueViewMode>('cards');
 
-  const loadData = async () => {
-    setIsLoading(true);
-    setError(null);
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) {
+      setIsLoading(true);
+      setError(null);
+    }
     try {
       const data = await fetchFornecedores();
       setFornecedores(data);
-    } catch {
-      setError('Não foi possível carregar a lista de fornecedores.');
+      setError(null);
+    } catch (err) {
+      if (!silent) {
+        setError('Não foi possível carregar a lista de fornecedores.');
+      } else {
+        throw err;
+      }
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    void loadData(false);
+  }, [loadData]);
+
+  useAutoRefresh(() => loadData(true), {
+    intervalMs: 15_000,
+    enabled: true,
+    immediate: false,
+  });
 
   const filteredFornecedores = useMemo(() => {
     const termo = search.trim().toLocaleLowerCase('pt-BR');

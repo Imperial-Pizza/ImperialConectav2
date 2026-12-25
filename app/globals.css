@@ -79,6 +79,31 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+
+  /* Design System — Imperial Conecta v2 */
+  --imperial-canvas: #F8FAFC;
+  --imperial-surface: #FFFFFF;
+  --imperial-subtle: #F1F5F9;
+  --imperial-brand: #DC2626;
+  --imperial-brand-hover: #B91C1C;
+  --imperial-action: #2563EB;
+  --imperial-action-hover: #1D4ED8;
+  --imperial-success: #16A34A;
+  --imperial-success-hover: #15803D;
+
+  /* Semântica Operacional da Cozinha */
+  --status-forno-bg: #FFF7ED;
+  --status-forno-fg: #EA580C;
+  --status-cozinha-bg: #EFF6FF;
+  --status-cozinha-fg: #2563EB;
+  --status-vulcao-bg: #FAF5FF;
+  --status-vulcao-fg: #9333EA;
+  --status-esfirra-bg: #FEFCE8;
+  --status-esfirra-fg: #CA8A04;
+  --status-doce-bg: #FFF1F2;
+  --status-doce-fg: #E11D48;
+  --status-erro-bg: #FEF2F2;
+  --status-erro-fg: #DC2626;
 }
 
 .dark {

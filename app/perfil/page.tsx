@@ -401,6 +401,28 @@ export default function PerfilPage() {
       .replace(/(\d{3})(\d{1,2})$/, '$1-$2');
   };
 
+  const isValidCpf = (val: string) => {
+    const digits = val.replace(/\D/g, '');
+    if (digits.length !== 11 || /^(\d)\1{10}$/.test(digits)) {
+      return false;
+    }
+    let sum = 0;
+    for (let i = 0; i < 9; i++) {
+      sum += Number(digits[i]) * (10 - i);
+    }
+    let check1 = (sum * 10) % 11;
+    if (check1 === 10) check1 = 0;
+    if (check1 !== Number(digits[9])) return false;
+
+    sum = 0;
+    for (let i = 0; i < 10; i++) {
+      sum += Number(digits[i]) * (11 - i);
+    }
+    let check2 = (sum * 10) % 11;
+    if (check2 === 10) check2 = 0;
+    return check2 === Number(digits[10]);
+  };
+
   const maskPhone = (val: string) => {
     const raw = val.replace(/\D/g, '').slice(0, 11);
     if (raw.length <= 10) {
@@ -457,7 +479,7 @@ export default function PerfilPage() {
     setFormData({
       nome: user.name || '',
       nome_social: profile?.nome_social || '',
-      cpf: profile?.cpf || '',
+      cpf: maskCpf(profile?.cpf || ''),
       data_nascimento: profile?.data_nascimento ? profile.data_nascimento.substring(0, 10) : '',
       email_pessoal: profile?.email_pessoal || user.email || '',
       telefone_pessoal: profile?.telefone || '',
@@ -503,14 +525,18 @@ export default function PerfilPage() {
 
     if (editingCard === 'cadastrais') {
       const cleanCpf = formData.cpf.replace(/\D/g, '');
-      if (cleanCpf && cleanCpf.length !== 11) {
-        toast.error('O CPF deve ter exatamente 11 dígitos numéricos.');
+      if (!cleanCpf) {
+        toast.error('O CPF é obrigatório.');
+        return;
+      }
+      if (cleanCpf.length !== 11 || !isValidCpf(cleanCpf)) {
+        toast.error('Informe um CPF válido (11 dígitos).');
         return;
       }
       payload = {
         nome: formData.nome.trim(),
         nome_social: formData.nome_social.trim(),
-        cpf: cleanCpf || null,
+        cpf: cleanCpf,
         data_nascimento: formData.data_nascimento || null,
       };
     } else if (editingCard === 'contato') {
@@ -671,7 +697,7 @@ export default function PerfilPage() {
                         <div className="space-y-3 text-xs">
                           <div><span className="text-slate-400 font-semibold block">Nome Completo</span><span className="font-bold text-slate-800">{user.name} {profile?.sobrenome || ''}</span></div>
                           <div><span className="text-slate-400 font-semibold block">Nome Social / Apelido</span><span className="font-bold text-slate-800">{profile?.nome_social || '-'}</span></div>
-                          <div><span className="text-slate-400 font-semibold block">CPF</span><span className="font-bold text-slate-800">{profile?.cpf || 'Não informado'}</span></div>
+                          <div><span className="text-slate-400 font-semibold block">CPF</span><span className="font-bold font-mono text-slate-800">{profile?.cpf ? maskCpf(profile.cpf) : 'Não informado'}</span></div>
                           <div><span className="text-slate-400 font-semibold block">Data de Nascimento</span><span className="font-bold text-slate-800">{formatDate(profile?.data_nascimento)}</span></div>
                         </div>
                       </div>
@@ -903,15 +929,6 @@ export default function PerfilPage() {
                             <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-2">
                               <Activity className="w-4 h-4 text-blue-600" /> Parâmetros de Pagamento
                             </h3>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEdit('pagamento')}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-600 hover:text-white border border-red-200/80 hover:border-red-600 rounded-xl shadow-2xs hover:shadow-xs transition-all cursor-pointer"
-                              title="Editar Parâmetros de Pagamento"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                              <span>Editar</span>
-                            </button>
                           </div>
                           <div className="space-y-3 text-xs">
                             <div><span className="text-slate-400 font-semibold block">Tipo de Pagamento</span><span className="font-bold text-slate-800">{profile?.tipo_pagamento || 'Não informado'}</span></div>
@@ -924,13 +941,6 @@ export default function PerfilPage() {
                       <div className="bg-white border border-slate-200 rounded-2xl p-6">
                         <div className="flex items-center justify-between mb-4">
                           <h3 className="text-xs font-black uppercase tracking-wider text-slate-900">Histórico de Pagamentos</h3>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEdit('novo_pagamento')}
-                            className="text-[11px] bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-lg font-bold border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
-                          >
-                            + Registrar Pagamento
-                          </button>
                         </div>
                         {profile?.payments_history?.length ? (
                           <div className="space-y-2.5">
@@ -1141,14 +1151,16 @@ export default function PerfilPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                          CPF
+                          CPF *
                         </label>
                         <input
                           type="text"
+                          inputMode="numeric"
                           maxLength={14}
+                          required
                           value={formData.cpf}
                           onChange={(e) => setFormData({ ...formData, cpf: maskCpf(e.target.value) })}
-                          className="w-full px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all text-slate-900 font-medium"
+                          className="w-full px-3.5 py-2.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all text-slate-900 font-medium"
                           placeholder="000.000.000-00"
                         />
                       </div>

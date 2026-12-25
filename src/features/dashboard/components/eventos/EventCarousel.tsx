@@ -14,7 +14,6 @@ export function EventCarousel({ events }: EventCarouselProps) {
 
   const scrollEvents = (direction: 'left' | 'right') => {
     if (!scrollRef.current) return;
-
     const distance = Math.max(
       280,
       Math.round(scrollRef.current.clientWidth * 0.75),

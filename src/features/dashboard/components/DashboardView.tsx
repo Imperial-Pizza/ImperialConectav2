@@ -26,6 +26,7 @@ export default function DashboardView() {
     if (!mod.available) return false;
     if (mod.id === 'estoque') return canViewModulo('estoque');
     if (mod.id === 'departamentos') return canViewModulo('departamentos');
+    if (mod.id === 'ponto') return canViewModulo('ponto');
     return true;
   });
 

@@ -146,22 +146,6 @@ export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
           { method: 'POST', path: '/api/balanco/finalizar', acao: 'finalize', servico: 'estoque' },
         ],
       },
-      {
-        slug: 'estoque:cmv',
-        moduloSlug: 'estoque',
-        nome: 'Cálculo de CMV Global',
-        descricao: 'Relatório gerencial de Custo de Mercadoria Vendida e análise financeira',
-        icone: 'BarChart3',
-        acoesSuportadas: ['view'],
-        extrasSuportados: [
-          { code: 'close', label: 'Fechar CMV' },
-        ],
-        endpoints: [
-          { method: 'GET', path: '/api/cmv/apuracao', acao: 'view', servico: 'estoque' },
-          { method: 'GET', path: '/api/cmv/historico', acao: 'view', servico: 'estoque' },
-          { method: 'POST', path: '/api/cmv/fechamento', acao: 'close', servico: 'estoque' },
-        ],
-      },
     ],
   },
   {
@@ -220,6 +204,165 @@ export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
           { method: 'GET', path: '/api/modulos', acao: 'view', servico: 'auth' },
           { method: 'PUT', path: '/api/departamentos/{id}/modulos', acao: 'edit', servico: 'auth' },
           { method: 'POST', path: '/api/modulos/sync', acao: 'sync', servico: 'auth' },
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'ponto',
+    nome: 'Batida de Ponto',
+    descricao: 'Controle de jornada, batida web, totem CPF/QR Code e espelho da equipe',
+    rota: '/ponto',
+    icone: 'Fingerprint',
+    status: 'ativo',
+    ordem: 4,
+    departamentosCodigos: ['ADM-01', 'EST-01', 'DEP-01'],
+    subpaginas: [
+      {
+        slug: 'ponto:registrar',
+        moduloSlug: 'ponto',
+        nome: 'Bater Meu Ponto',
+        descricao: 'Relógio em tempo real, registro rápido de jornada e consulta do próprio CPF/QR Code',
+        icone: 'Fingerprint',
+        acoesSuportadas: ['view', 'create'],
+        extrasSuportados: [],
+        endpoints: [
+          { method: 'GET', path: '/api/ponto/meu-hoje', acao: 'view', servico: 'ponto' },
+          { method: 'POST', path: '/api/ponto/batidas', acao: 'create', servico: 'ponto' },
+        ],
+      },
+      {
+        slug: 'ponto:meu-espelho',
+        moduloSlug: 'ponto',
+        nome: 'Meu Espelho & Ajustes',
+        descricao: 'Consulta do histórico mensal próprio de batidas e abertura de solicitação de ajuste',
+        icone: 'CalendarClock',
+        acoesSuportadas: ['view', 'create'],
+        extrasSuportados: [{ code: 'export', label: 'Exportar Espelho CSV' }],
+        endpoints: [
+          { method: 'GET', path: '/api/ponto/meu-espelho', acao: 'view', servico: 'ponto' },
+          { method: 'POST', path: '/api/ponto/meus-ajustes', acao: 'create', servico: 'ponto' },
+        ],
+      },
+      {
+        slug: 'ponto:espelho-equipe',
+        moduloSlug: 'ponto',
+        nome: 'Espelho de Ponto Geral (ADM)',
+        descricao: 'Consulta mensal por funcionário, edição administrativa de batidas e exportação CSV',
+        icone: 'FileSpreadsheet',
+        acoesSuportadas: ['view', 'create', 'edit', 'delete'],
+        extrasSuportados: [{ code: 'export', label: 'Exportar Espelho CSV' }],
+        endpoints: [
+          { method: 'GET', path: '/api/ponto/espelho', acao: 'view', servico: 'ponto' },
+          { method: 'GET', path: '/api/ponto/funcionarios', acao: 'view', servico: 'ponto' },
+          { method: 'POST', path: '/api/ponto/admin/batidas', acao: 'create', servico: 'ponto' },
+          { method: 'PUT', path: '/api/ponto/admin/batidas/{id}', acao: 'edit', servico: 'ponto' },
+          { method: 'DELETE', path: '/api/ponto/admin/batidas/{id}', acao: 'delete', servico: 'ponto' },
+        ],
+      },
+      {
+        slug: 'ponto:ajustes',
+        moduloSlug: 'ponto',
+        nome: 'Aprovação de Ajustes (ADM)',
+        descricao: 'Fila de análise, aprovação e recusa de ajustes de ponto pelo Departamento Administrativo',
+        icone: 'CheckCircle2',
+        acoesSuportadas: ['view', 'edit'],
+        extrasSuportados: [{ code: 'approve', label: 'Aprovar / Recusar Ajuste' }],
+        endpoints: [
+          { method: 'GET', path: '/api/ponto/ajustes', acao: 'view', servico: 'ponto' },
+          { method: 'PATCH', path: '/api/ponto/ajustes/{id}', acao: 'approve', servico: 'ponto' },
+        ],
+      },
+      {
+        slug: 'ponto:credenciais',
+        moduloSlug: 'ponto',
+        nome: 'Totem CPF & QR Code (ADM)',
+        descricao: 'Gestão de acesso via CPF, emissão de crachás QR Code e acesso ao Totem da Loja',
+        icone: 'QrCode',
+        acoesSuportadas: ['view', 'edit'],
+        extrasSuportados: [
+          { code: 'regenerate_pin', label: 'Definir / Alterar CPF' },
+          { code: 'regenerate_qr', label: 'Regenerar QR Code' },
+        ],
+        endpoints: [
+          { method: 'PUT', path: '/api/ponto/credenciais/{id}/cpf', acao: 'regenerate_pin', servico: 'ponto' },
+          { method: 'POST', path: '/api/ponto/credenciais/{id}/regenerar-qr', acao: 'regenerate_qr', servico: 'ponto' },
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'relatorios',
+    nome: 'Relatórios',
+    descricao: 'Indicadores gerenciais, apuração de CMV e presença da equipe',
+    rota: '/relatorios',
+    icone: 'BarChart3',
+    status: 'ativo',
+    ordem: 5,
+    departamentosCodigos: ['ADM-01'],
+    subpaginas: [
+      {
+        slug: 'relatorios:cmv',
+        moduloSlug: 'relatorios',
+        nome: 'Apuração de CMV',
+        descricao:
+          'Cálculo de CMV Global, DRE operacional, apuração consolidada do período e margem de contribuição',
+        icone: 'BarChart3',
+        acoesSuportadas: ['view'],
+        extrasSuportados: [
+          { code: 'close', label: 'Fechar CMV' },
+          { code: 'export', label: 'Exportar Relatório' },
+        ],
+        endpoints: [
+          { method: 'GET', path: '/api/cmv/apuracao', acao: 'view', servico: 'estoque' },
+          { method: 'GET', path: '/api/cmv/historico', acao: 'view', servico: 'estoque' },
+          { method: 'POST', path: '/api/cmv/fechamento', acao: 'close', servico: 'estoque' },
+        ],
+      },
+      {
+        slug: 'relatorios:presenca',
+        moduloSlug: 'relatorios',
+        nome: 'Presença da Equipe',
+        descricao:
+          'Acompanhamento diário de presenças, ausências, status de jornada e horários batidos pela equipe',
+        icone: 'Users',
+        acoesSuportadas: ['view'],
+        extrasSuportados: [{ code: 'export', label: 'Exportar Relatório' }],
+        endpoints: [
+          { method: 'GET', path: '/api/ponto/equipe', acao: 'view', servico: 'ponto' },
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'producao',
+    nome: 'Produção (Cozinha)',
+    descricao: 'Registro de comandas, acompanhamento de forno, produtos especiais e ranking da cozinha',
+    rota: '/producao',
+    icone: 'ChefHat',
+    status: 'ativo',
+    ordem: 6,
+    departamentosCodigos: ['ADM-01', 'COZ-01', 'DEP-01'],
+    subpaginas: [
+      {
+        slug: 'producao:operacao',
+        moduloSlug: 'producao',
+        nome: 'Operação da Cozinha',
+        descricao: 'Registro rápido de comandas, controle de forno, troca de montador e registro de erros',
+        icone: 'Flame',
+        acoesSuportadas: ['view', 'create', 'edit', 'delete'],
+        extrasSuportados: [
+          { code: 'avancar_status', label: 'Avançar Etapa da Comanda' },
+          { code: 'registrar_erro', label: 'Registrar Erro na Comanda' },
+          { code: 'encerrar_turno', label: 'Encerrar Cozinha' },
+        ],
+        endpoints: [
+          { method: 'GET', path: '/api/producao/comandas', acao: 'view', servico: 'producao' },
+          { method: 'POST', path: '/api/producao/comandas', acao: 'create', servico: 'producao' },
+          { method: 'PATCH', path: '/api/producao/comandas/{id}', acao: 'edit', servico: 'producao' },
+          { method: 'PATCH', path: '/api/producao/comandas/{id}/status', acao: 'avancar_status', servico: 'producao' },
+          { method: 'POST', path: '/api/producao/comandas/{id}/erros', acao: 'registrar_erro', servico: 'producao' },
+          { method: 'POST', path: '/api/producao/turno/encerrar', acao: 'encerrar_turno', servico: 'producao' },
         ],
       },
     ],
@@ -300,14 +443,30 @@ export function buildDefaultPermissoesForRole(
   const normRole = (role || 'operador').toLowerCase();
   const map: PermissoesPorPaginaMap = {};
 
+  const adminOnlyPontoSlugs = [
+    'ponto:espelho-equipe',
+    'ponto:ajustes',
+    'ponto:credenciais',
+  ];
+
   for (const pag of paginas) {
+    if (adminOnlyPontoSlugs.includes(pag.slug) && normRole !== 'admin' && !isAdmDep) {
+      map[pag.slug] = applyPresetToPagina(pag, 'none');
+      continue;
+    }
+
+    if (pag.slug === 'ponto:registrar' || pag.slug === 'ponto:meu-espelho') {
+      map[pag.slug] = applyPresetToPagina(pag, 'operar');
+      continue;
+    }
+
     if (normRole === 'admin' || (isAdmDep && normRole === 'admin')) {
       map[pag.slug] = applyPresetToPagina(pag, 'total');
     } else if (normRole === 'coordenador') {
       map[pag.slug] = applyPresetToPagina(pag, 'operar');
     } else {
       // Operador: leitura nas páginas operacionais; CMV e Gestão de Módulos ocultos por padrão
-      if (pag.slug === 'estoque:cmv' || pag.slug === 'departamentos:modulos') {
+      if (pag.slug === 'relatorios:cmv' || pag.slug === 'departamentos:modulos') {
         map[pag.slug] = applyPresetToPagina(pag, 'none');
       } else {
         map[pag.slug] = applyPresetToPagina(pag, 'leitura');

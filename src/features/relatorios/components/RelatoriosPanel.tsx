@@ -1,0 +1,94 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { motion } from 'framer-motion';
+import { BarChart3 } from 'lucide-react';
+
+import { RelatoriosToolbar } from './RelatoriosToolbar';
+import { RelatoriosCards } from './RelatoriosCards';
+import type { RelatorioCatalogoItem } from '../types';
+
+const RELATORIOS_INICIAIS: RelatorioCatalogoItem[] = [
+  {
+    id: 'cmv-apuracao',
+    codigo: 'REL-CMV-01',
+    titulo: 'Apuração de CMV',
+    categoria: 'Financeiro',
+    descricao:
+      'Cálculo de CMV Global, DRE operacional, apuração consolidada do período e margem de contribuição.',
+    tags: ['CMV'],
+  },
+  {
+    id: 'presenca-equipe',
+    codigo: 'REL-PNT-01',
+    titulo: 'Presença da Equipe',
+    categoria: 'Ponto',
+    descricao:
+      'Acompanhamento diário de presenças, ausências, status de jornada e horários batidos pela equipe.',
+    tags: ['Presença Diária'],
+  },
+];
+
+export function RelatoriosPanel() {
+  const router = useRouter();
+  const [search, setSearch] = useState('');
+
+  const filteredItems = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase('pt-BR');
+    if (!query) return RELATORIOS_INICIAIS;
+
+    return RELATORIOS_INICIAIS.filter((item) =>
+      [item.titulo, item.codigo, item.categoria, item.descricao, ...item.tags]
+        .join(' ')
+        .toLocaleLowerCase('pt-BR')
+        .includes(query)
+    );
+  }, [search]);
+
+  const handleSelectRelatorio = (item: RelatorioCatalogoItem) => {
+    if (item.id === 'cmv-apuracao') {
+      router.push('/relatorios/cmv');
+      return;
+    }
+    if (item.id === 'presenca-equipe') {
+      router.push('/relatorios/presenca');
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -10 }}
+      transition={{ duration: 0.3 }}
+      className="space-y-6"
+    >
+      <RelatoriosToolbar search={search} onSearchChange={setSearch} />
+
+      {filteredItems.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-12 text-center space-y-2">
+          <BarChart3 className="mx-auto h-8 w-8 text-slate-300" />
+          <p className="text-sm font-bold text-slate-700">
+            Nenhum relatório encontrado
+          </p>
+          <p className="text-xs text-slate-500">
+            Nenhum relatório corresponde aos termos pesquisados.
+          </p>
+          <button
+            type="button"
+            onClick={() => setSearch('')}
+            className="mt-2 text-xs font-bold text-red-600 hover:underline cursor-pointer"
+          >
+            Limpar busca
+          </button>
+        </div>
+      ) : (
+        <RelatoriosCards
+          items={filteredItems}
+          onSelectRelatorio={handleSelectRelatorio}
+        />
+      )}
+    </motion.div>
+  );
+}

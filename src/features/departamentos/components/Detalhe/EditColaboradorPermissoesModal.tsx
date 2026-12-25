@@ -7,10 +7,14 @@ import {
   Briefcase,
   Building2,
   Calendar,
+  CalendarDays,
+  Check,
   CreditCard,
+  DollarSign,
   Landmark,
   Loader2,
   Mail,
+  Pencil,
   Phone,
   QrCode,
   Save,
@@ -27,15 +31,71 @@ import {
   buildDefaultPermissoesForRole,
   getSubpaginasByModuloSlug,
 } from '../../modules.manifest';
-import { updatePermissoesColaborador } from '../../services/departamentosService';
+import {
+  updateCpfColaborador,
+  updatePermissoesColaborador,
+  updateRemuneracaoColaborador,
+} from '../../services/departamentosService';
 import { PermissoesChecklistEditor } from './PermissoesChecklistEditor';
 import type {
   DepartamentoColaborador,
   DepartamentoDetalhe,
+  ModalidadeRemuneracao,
   ModuloPaginaItem,
   ModuloSistema,
   PermissoesPorPaginaMap,
 } from '../../types';
+
+function formatBrlCurrencyInput(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 11);
+  if (!digits) return '';
+  const cents = Number(digits);
+  if (!Number.isFinite(cents) || cents === 0) return '';
+  return (cents / 100).toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function parseBrlCurrencyToNumber(formatted: string): number {
+  const digits = formatted.replace(/\D/g, '');
+  if (!digits) return 0;
+  const num = Number(digits) / 100;
+  return Number.isFinite(num) ? num : 0;
+}
+
+function formatCpfInput(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 11);
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
+  if (digits.length <= 9) {
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
+  }
+  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
+}
+
+function isValidCpf(value: string): boolean {
+  const digits = value.replace(/\D/g, '');
+  if (digits.length !== 11 || /^(\d)\1{10}$/.test(digits)) {
+    return false;
+  }
+
+  let sum = 0;
+  for (let i = 0; i < 9; i++) {
+    sum += Number(digits[i]) * (10 - i);
+  }
+  let check1 = (sum * 10) % 11;
+  if (check1 === 10) check1 = 0;
+  if (check1 !== Number(digits[9])) return false;
+
+  sum = 0;
+  for (let i = 0; i < 10; i++) {
+    sum += Number(digits[i]) * (11 - i);
+  }
+  let check2 = (sum * 10) % 11;
+  if (check2 === 10) check2 = 0;
+  return check2 === Number(digits[10]);
+}
 
 interface EditColaboradorPermissoesModalProps {
   open: boolean;
@@ -61,6 +121,16 @@ export function EditColaboradorPermissoesModal({
   const [activeTab, setActiveTab] = useState<DetailTab>('dados');
   const [permissoes, setPermissoes] = useState<PermissoesPorPaginaMap>({});
   const [isSaving, setIsSaving] = useState(false);
+
+  const [isEditingRemun, setIsEditingRemun] = useState(false);
+  const [editModalidade, setEditModalidade] =
+    useState<ModalidadeRemuneracao>('fixo');
+  const [editValorRemun, setEditValorRemun] = useState('');
+  const [isSavingRemun, setIsSavingRemun] = useState(false);
+
+  const [isEditingCpf, setIsEditingCpf] = useState(false);
+  const [editCpf, setEditCpf] = useState('');
+  const [isSavingCpf, setIsSavingCpf] = useState(false);
 
   const modulosDoDepartamento = useMemo<
     (ModuloSistema & { subpaginas: ModuloPaginaItem[] })[]
@@ -111,6 +181,26 @@ export function EditColaboradorPermissoesModal({
   useEffect(() => {
     if (open && colaborador) {
       setActiveTab('dados');
+      setIsEditingRemun(false);
+      setIsEditingCpf(false);
+      setEditCpf(
+        formatCpfInput(
+          colaborador.cpf || colaborador.dadosBancarios?.titular_cpf || ''
+        )
+      );
+      const initialIsDiarista =
+        colaborador.remuneracao?.modalidade === 'diarista' ||
+        colaborador.tipoContratacao === 'diarista';
+      setEditModalidade(initialIsDiarista ? 'diarista' : 'fixo');
+      const valInicial = Number(colaborador.remuneracao?.valor ?? 0);
+      setEditValorRemun(
+        valInicial > 0
+          ? valInicial.toLocaleString('pt-BR', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })
+          : ''
+      );
       const initialRole = colaborador.role || 'operador';
 
       if (
@@ -181,6 +271,69 @@ export function EditColaboradorPermissoesModal({
   ).length;
 
   const bank = colaborador.dadosBancarios;
+  const remun = colaborador.remuneracao;
+  const isDiarista =
+    remun?.modalidade === 'diarista' ||
+    colaborador.tipoContratacao === 'diarista';
+
+  const handleSaveRemuneracao = async () => {
+    setIsSavingRemun(true);
+    try {
+      const valorNumerico = parseBrlCurrencyToNumber(editValorRemun);
+      await updateRemuneracaoColaborador(
+        colaborador.id,
+        editModalidade,
+        valorNumerico
+      );
+      toast.success('Vínculo e remuneração atualizados com sucesso!');
+      setIsEditingRemun(false);
+      onSuccess();
+      onClose();
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível salvar a remuneração.'
+      );
+    } finally {
+      setIsSavingRemun(false);
+    }
+  };
+
+  const rawColaboradorCpf =
+    colaborador.cpf || colaborador.dadosBancarios?.titular_cpf || '';
+  const formattedColaboradorCpf = rawColaboradorCpf
+    ? formatCpfInput(rawColaboradorCpf)
+    : '';
+
+  const handleSaveCpf = async () => {
+    const cleanCpfDigits = editCpf.replace(/\D/g, '');
+    if (!cleanCpfDigits) {
+      toast.error('O CPF do colaborador é obrigatório.');
+      return;
+    }
+    if (cleanCpfDigits.length !== 11 || !isValidCpf(cleanCpfDigits)) {
+      toast.error('Informe um CPF válido (11 dígitos).');
+      return;
+    }
+
+    setIsSavingCpf(true);
+    try {
+      await updateCpfColaborador(colaborador.id, cleanCpfDigits);
+      toast.success('CPF do colaborador atualizado com sucesso!');
+      setIsEditingCpf(false);
+      onSuccess();
+      onClose();
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível salvar o CPF do colaborador.'
+      );
+    } finally {
+      setIsSavingCpf(false);
+    }
+  };
 
   return (
     <Portal>
@@ -309,6 +462,81 @@ export function EditColaboradorPermissoesModal({
                         </h3>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="p-3 rounded-xl bg-white border border-slate-200/80 sm:col-span-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                                <CreditCard className="w-3 h-3" />
+                                CPF do Colaborador *
+                              </p>
+                              {canEditPermissoes && !isEditingCpf && (
+                                <button
+                                  type="button"
+                                  onClick={() => setIsEditingCpf(true)}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-bold transition-colors cursor-pointer"
+                                >
+                                  <Pencil className="w-2.5 h-2.5" />
+                                  <span>
+                                    {formattedColaboradorCpf
+                                      ? 'Editar'
+                                      : 'Informar CPF'}
+                                  </span>
+                                </button>
+                              )}
+                            </div>
+
+                            {isEditingCpf ? (
+                              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 mt-2">
+                                <input
+                                  type="text"
+                                  inputMode="numeric"
+                                  maxLength={14}
+                                  required
+                                  value={editCpf}
+                                  onChange={(e) =>
+                                    setEditCpf(formatCpfInput(e.target.value))
+                                  }
+                                  placeholder="000.000.000-00"
+                                  className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-mono font-bold focus:outline-none focus:border-slate-900 bg-slate-50/60 focus:bg-white text-slate-900"
+                                  autoFocus
+                                />
+                                <div className="flex items-center justify-end gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={isSavingCpf}
+                                    onClick={() => {
+                                      setIsEditingCpf(false);
+                                      setEditCpf(formattedColaboradorCpf);
+                                    }}
+                                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                                  >
+                                    Cancelar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isSavingCpf}
+                                    onClick={handleSaveCpf}
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-[11px] font-black cursor-pointer"
+                                  >
+                                    {isSavingCpf ? (
+                                      <Loader2 className="w-3 h-3 animate-spin" />
+                                    ) : (
+                                      <Check className="w-3 h-3" />
+                                    )}
+                                    <span>Salvar CPF</span>
+                                  </button>
+                                </div>
+                              </div>
+                            ) : formattedColaboradorCpf ? (
+                              <p className="text-xs font-mono font-black text-slate-900 mt-1">
+                                {formattedColaboradorCpf}
+                              </p>
+                            ) : (
+                              <p className="text-xs font-semibold text-amber-600 mt-1">
+                                Pendente de preenchimento
+                              </p>
+                            )}
+                          </div>
+
                           <div className="p-3 rounded-xl bg-white border border-slate-200/80">
                             <p className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
                               <Briefcase className="w-3 h-3" />
@@ -384,6 +612,151 @@ export function EditColaboradorPermissoesModal({
                             </p>
                           </div>
                         </div>
+                      </div>
+
+                      {/* Vínculo & Remuneração */}
+                      <div className="rounded-2xl border border-slate-200/90 bg-slate-50/60 p-4 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                            <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>Vínculo &amp; Remuneração</span>
+                          </h3>
+
+                          {canEditPermissoes && !isEditingRemun && (
+                            <button
+                              type="button"
+                              onClick={() => setIsEditingRemun(true)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold transition-colors cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>Editar</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {isEditingRemun ? (
+                          <div className="space-y-3 bg-white p-3.5 rounded-xl border border-slate-200/90">
+                            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                              <div className="sm:col-span-6">
+                                <span className="block text-[11px] font-bold text-slate-600 mb-1">
+                                  Tipo de Vínculo
+                                </span>
+                                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-50 border border-slate-200/80">
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditModalidade('fixo')}
+                                    className={`flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                                      editModalidade === 'fixo'
+                                        ? 'bg-slate-900 text-white shadow-2xs'
+                                        : 'text-slate-600 hover:bg-slate-100'
+                                    }`}
+                                  >
+                                    <Briefcase className="w-3.5 h-3.5" />
+                                    <span>Fixo</span>
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditModalidade('diarista')}
+                                    className={`flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                                      editModalidade === 'diarista'
+                                        ? 'bg-amber-500 text-white shadow-2xs'
+                                        : 'text-slate-600 hover:bg-slate-100'
+                                    }`}
+                                  >
+                                    <CalendarDays className="w-3.5 h-3.5" />
+                                    <span>Diarista</span>
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="sm:col-span-6">
+                                <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                                  {editModalidade === 'fixo'
+                                    ? 'Valor do Salário (R$)'
+                                    : 'Valor da Diária (R$)'}
+                                </label>
+                                <div className="relative">
+                                  <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-xs font-black text-slate-400">
+                                    R$
+                                  </span>
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    value={editValorRemun}
+                                    onChange={(e) =>
+                                      setEditValorRemun(
+                                        formatBrlCurrencyInput(e.target.value)
+                                      )
+                                    }
+                                    placeholder={
+                                      editModalidade === 'fixo'
+                                        ? '2.500,00'
+                                        : '250,00'
+                                    }
+                                    className="w-full pl-9 pr-14 py-2 rounded-xl border border-slate-200 text-xs font-mono font-black focus:outline-none focus:border-slate-900 bg-slate-50/60 focus:bg-white text-slate-900"
+                                  />
+                                  <span className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-[10px] font-bold text-slate-400">
+                                    {editModalidade === 'fixo' ? '/mês' : '/dia'}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-end gap-2 pt-1">
+                              <button
+                                type="button"
+                                disabled={isSavingRemun}
+                                onClick={() => setIsEditingRemun(false)}
+                                className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                              >
+                                Cancelar
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isSavingRemun}
+                                onClick={handleSaveRemuneracao}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-black cursor-pointer"
+                              >
+                                {isSavingRemun ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Check className="w-3.5 h-3.5" />
+                                )}
+                                <span>Salvar Vínculo</span>
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                              <p className="text-[10px] font-bold uppercase text-slate-400">
+                                Modalidade de Vínculo
+                              </p>
+                              <p className="text-xs font-black text-slate-900 mt-1">
+                                {isDiarista
+                                  ? 'Diarista (Por Diária)'
+                                  : 'Fixo (Mensalista)'}
+                              </p>
+                            </div>
+
+                            <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                              <p className="text-[10px] font-bold uppercase text-slate-400">
+                                {isDiarista
+                                  ? 'Valor da Diária'
+                                  : 'Valor do Salário Mensal'}
+                              </p>
+                              <p className="text-xs font-mono font-black text-emerald-700 mt-1">
+                                {remun && remun.valor > 0
+                                  ? `${remun.valor.toLocaleString('pt-BR', {
+                                      style: 'currency',
+                                      currency: 'BRL',
+                                    })} ${isDiarista ? '/ dia' : '/ mês'}`
+                                  : 'Não informado'}
+                              </p>
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       {/* Dados Bancários e PIX */}

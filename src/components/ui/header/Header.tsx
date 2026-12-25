@@ -8,12 +8,12 @@ import { useUser } from './hooks/user';
 import {
   Pizza,
   Bell,
-  Plus,
-  Sparkles,
-  Megaphone,
+  // Plus,
+  // Sparkles,
+  // Megaphone,
   LogOut,
   User as UserIcon,
-  Target,
+  // Target,
 } from 'lucide-react';
 
 interface User {
@@ -271,7 +271,8 @@ export function Header({
                     </span>
                   </button>
 
-                  {/* Central de Metas */}
+                  {/* Central de Metas, Carrossel Benefício, Carrossel Evento e Novo Aviso ocultos temporariamente */}
+                  {/*
                   <button
                     onClick={() => {
                       // onToggleUserDropdown();
@@ -289,7 +290,6 @@ export function Header({
 
                   <div className="border-t border-slate-100 my-1" />
 
-                  {/* Add Benefit */}
                   <button
                     onClick={() => {
                       // onAddBenefit?.();
@@ -304,7 +304,6 @@ export function Header({
                     </span>
                   </button>
 
-                  {/* Add Event */}
                   <button
                     onClick={() => {
                       // onAddEvent?.();
@@ -319,7 +318,6 @@ export function Header({
                     </span>
                   </button>
 
-                  {/* Add Notice */}
                   <button
                     onClick={() => {
                       // onAddNotice?.();
@@ -333,6 +331,7 @@ export function Header({
                       Novo Aviso
                     </span>
                   </button>
+                  */}
 
                   {/* Divider */}
                   <div className="border-t border-slate-100 my-1" />

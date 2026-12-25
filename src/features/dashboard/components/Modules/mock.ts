@@ -32,11 +32,12 @@ export const modules: DashboardModule[] = [
   },
   {
     id: 'cozinha',
-    name: 'Cozinha',
-    desc: 'KDS, produção de pizzas e controle de forno',
+    name: 'Produção (Cozinha)',
+    desc: 'Registro de comandas, controle de forno, produtos especiais e ranking',
     icon: ChefHat,
     color: 'from-red-700 to-red-500',
-    available: false,
+    available: true,
+    href: '/producao',
   },
   {
     id: 'estoque',
@@ -70,7 +71,8 @@ export const modules: DashboardModule[] = [
     desc: 'Indicadores gerenciais e métricas avançadas',
     icon: BarChart3,
     color: 'from-purple-600 to-pink-600',
-    available: false,
+    available: true,
+    href: '/relatorios',
   },
   {
     id: 'logs',
@@ -83,10 +85,11 @@ export const modules: DashboardModule[] = [
   {
     id: 'ponto',
     name: 'Batida de Ponto',
-    desc: 'Controle de jornada e registro de ponto da equipe',
+    desc: 'Controle de jornada, batida web, totem PIN/QR Code e espelho da equipe',
     icon: Fingerprint,
     color: 'from-teal-600 to-emerald-700',
-    available: false,
+    available: true,
+    href: '/ponto',
   },
   {
     id: 'administracao',
