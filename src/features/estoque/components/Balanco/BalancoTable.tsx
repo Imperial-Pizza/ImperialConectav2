@@ -14,6 +14,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { formatCurrency } from '../../utils/format';
+import { getPrecoLabelPorUnidade } from '../../utils/constants';
 import type { ItemBalanco } from '../../types';
 
 interface BalancoTableProps {
@@ -145,7 +146,7 @@ export function BalancoTable({
                   </span>
                   <span className="text-slate-300">•</span>
                   <span>
-                    Preço por Quilo:{' '}
+                    {getPrecoLabelPorUnidade(item.unidade)}:{' '}
                     <strong className="text-slate-700 font-mono font-semibold">
                       {formatCurrency(item.custoUnitario)}/{item.unidade}
                     </strong>

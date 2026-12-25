@@ -21,6 +21,18 @@ export const CATEGORIAS_FORNECEDOR = [
 
 export const UNIDADES_INSUMO = ['kg', 'un', 'L', 'g'] as const;
 
+export const PRECO_LABEL_POR_UNIDADE: Record<string, string> = {
+  kg: 'Preço por Quilo',
+  un: 'Preço por Unidade',
+  L: 'Preço por Litro',
+  g: 'Preço por Grama',
+};
+
+/** Retorna o rótulo descritivo do preço de acordo com a unidade do insumo. */
+export function getPrecoLabelPorUnidade(unidade: string): string {
+  return PRECO_LABEL_POR_UNIDADE[unidade] ?? `Preço por ${unidade}`;
+}
+
 export const FILTRO_TODAS = 'Todas';
 
 export const CATEGORIAS_PRODUTO_PESADO = [

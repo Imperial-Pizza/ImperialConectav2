@@ -4,6 +4,7 @@ import { Pencil, Trash2, Building2, ArrowUpDown, Printer } from 'lucide-react';
 import { StatusBadge } from './StatusBadge';
 import { isEstoqueBaixo, valorTotalInsumo } from '../../services/estoqueService';
 import { formatCurrency } from '../../utils/format';
+import { getPrecoLabelPorUnidade } from '../../utils/constants';
 import type { Insumo } from '../../types';
 
 interface EstoqueCardsProps {
@@ -88,7 +89,7 @@ export function EstoqueCards({
               </div>
 
               <div className="flex justify-between items-center">
-                <dt className="text-slate-500 font-medium">Preço por Quilo:</dt>
+                <dt className="text-slate-500 font-medium">{getPrecoLabelPorUnidade(item.unidade)}:</dt>
                 <dd className="font-mono text-slate-700">{formatCurrency(item.custoUnitario)}/{item.unidade}</dd>
               </div>
 

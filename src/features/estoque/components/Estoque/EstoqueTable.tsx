@@ -3,6 +3,7 @@
 import { Building2, Pencil, Trash2, Tag, ArrowUpDown, Printer } from 'lucide-react';
 import { isEstoqueBaixo, valorTotalInsumo } from '../../services/estoqueService';
 import { formatCurrency } from '../../utils/format';
+import { getPrecoLabelPorUnidade } from '../../utils/constants';
 import type { Insumo } from '../../types';
 
 interface EstoqueTableProps {
@@ -102,7 +103,7 @@ export function EstoqueTable({
                   </span>
                   <span className="text-slate-300">•</span>
                   <span>
-                    Preço por Quilo:{' '}
+                    {getPrecoLabelPorUnidade(item.unidade)}:{' '}
                     <strong className="text-slate-700 font-mono font-semibold">
                       {formatCurrency(item.custoUnitario)}/{item.unidade}
                     </strong>

@@ -6,7 +6,7 @@ import { X, Package, Hash, Building2, Tag, Layers, DollarSign, AlertCircle, File
 import { Portal } from '@/components/ui/Portal';
 import { CustomSelect } from '@/components/ui/CustomSelect';
 
-import { CATEGORIAS_INSUMO, UNIDADES_INSUMO } from '../../utils/constants';
+import { CATEGORIAS_INSUMO, UNIDADES_INSUMO, getPrecoLabelPorUnidade } from '../../utils/constants';
 import type { Insumo, NovoInsumo } from '../../types';
 
 interface InsumoModalProps {
@@ -19,13 +19,6 @@ interface InsumoModalProps {
 
 const inputClass =
   'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/10 bg-slate-50/70 hover:bg-slate-50 focus:bg-white text-slate-800 font-medium transition-all';
-
-const PRECO_LABEL_POR_UNIDADE: Record<string, string> = {
-  kg: 'Preço por Quilo (kg)',
-  un: 'Preço por Unidade (un)',
-  L: 'Preço por Litro (L)',
-  g: 'Preço por Grama (g)',
-};
 
 export function AddInsumoModal({
   open,
@@ -264,7 +257,7 @@ export function AddInsumoModal({
                 <div>
                   <label htmlFor="insumo-custo" className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
                     <DollarSign className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{PRECO_LABEL_POR_UNIDADE[form.unidade] ?? `Preço por (${form.unidade})`}</span>
+                    <span>{getPrecoLabelPorUnidade(form.unidade)} ({form.unidade})</span>
                   </label>
                   <input
                     id="insumo-custo"
