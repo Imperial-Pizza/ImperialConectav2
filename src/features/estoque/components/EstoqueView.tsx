@@ -11,7 +11,6 @@ import { usePermissaoPagina } from '@/features/departamentos/hooks/usePermissaoP
 
 import { EstoqueSidebar } from './Sidebar/EstoqueSidebar';
 import { EstoquePanel } from './Estoque/EstoquePanel';
-import { ProdutosPesadosPanel } from './ProdutosPesados/ProdutosPesadosPanel';
 import { FornecedoresPanel } from './Fornecedores/FornecedoresPanel';
 import { BalancoPanel } from './Balanco/BalancoPanel';
 import { AddInsumoModal } from './Modals/AddInsumoModal';
@@ -26,7 +25,6 @@ import type { EstoqueSubModule, Fornecedor, Insumo, NovoFornecedor, NovoInsumo, 
 
 const ESTOQUE_SUBMODULE_TO_SLUG: Record<EstoqueSubModule, string> = {
   estoque: 'estoque:controle',
-  'produtos-pesados': 'estoque:produtos-pesados',
   fornecedores: 'estoque:fornecedores',
   balanco: 'estoque:balanco',
 };
@@ -38,7 +36,6 @@ export default function EstoqueView() {
   const allowedSubModules = useMemo<EstoqueSubModule[]>(() => {
     const all: EstoqueSubModule[] = [
       'estoque',
-      'produtos-pesados',
       'fornecedores',
       'balanco',
     ];
@@ -112,7 +109,7 @@ export default function EstoqueView() {
       await produtosPesadosHook.addProdutoPesado(dados);
       const novoSaldo = await estoque.ajustarEstoque(weighingInsumo.id, -pesoPesado);
       toast.success(
-        `${pesoPesado} kg enviados para Produtos Pesados (${dados.nome})! Estoque de ${weighingInsumo.nome} atualizado para ${novoSaldo} ${weighingInsumo.unidade}.`
+        `${pesoPesado} ${weighingInsumo.unidade} separados (${dados.nome})! Estoque de ${weighingInsumo.nome} atualizado para ${novoSaldo} ${weighingInsumo.unidade}.`
       );
       setWeighingInsumo(null);
     } catch {
@@ -224,7 +221,6 @@ export default function EstoqueView() {
           active={activeSubModule}
           allowedSubModules={allowedSubModules}
           lowStockCount={estoque.lowStockCount}
-          lowWeighedCount={produtosPesadosHook.lowWeighedCount}
           onChange={setActiveSubModule}
         />
 
@@ -259,7 +255,7 @@ export default function EstoqueView() {
                   setDeletingInsumo(insumo);
                 }}
                 onWeighInsumo={(insumo) => {
-                  if (!can('create', 'estoque:produtos-pesados')) {
+                  if (!can('create', 'estoque:controle') && !can('create', 'estoque:produtos-pesados')) {
                     toast.error('Você não tem permissão para registrar produtos pesados.');
                     return;
                   }
@@ -277,12 +273,6 @@ export default function EstoqueView() {
                     toast.error('Você não tem permissão para acessar Balanço de Estoque.');
                   }
                 }}
-              />
-            ) : activeSubModule === 'produtos-pesados' ? (
-              <ProdutosPesadosPanel
-                key="produtos-pesados"
-                produtosPesados={produtosPesadosHook}
-                insumosDisponiveis={insumosDisponiveis}
               />
             ) : activeSubModule === 'fornecedores' ? (
               <FornecedoresPanel

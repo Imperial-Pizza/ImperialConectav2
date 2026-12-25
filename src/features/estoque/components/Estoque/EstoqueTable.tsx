@@ -99,7 +99,7 @@ export function EstoqueTable({
                   {pesoPesado > 0 && (
                     <span className="px-2.5 py-0.5 rounded-lg text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200/80 flex items-center gap-1 shrink-0 font-mono">
                       <Scale className="w-3 h-3 text-teal-600" />
-                      Pesado: {pesoPesado} kg
+                      Pesado: {pesoPesado} {item.unidade}
                     </span>
                   )}
                 </div>

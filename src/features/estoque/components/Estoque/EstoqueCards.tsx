@@ -85,7 +85,7 @@ export function EstoqueCards({
                     <Scale className="w-3.5 h-3.5" /> Qtd. Pesada:
                   </dt>
                   <dd className="font-bold text-teal-700 font-mono">
-                    {pesoPesado} kg
+                    {pesoPesado} {item.unidade}
                   </dd>
                 </div>
               )}

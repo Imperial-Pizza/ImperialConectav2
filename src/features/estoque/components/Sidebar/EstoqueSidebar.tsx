@@ -1,6 +1,6 @@
 'use client';
 
-import { ClipboardCheck, Package, Scale, Sparkles, Truck } from 'lucide-react';
+import { ClipboardCheck, Package, Sparkles, Truck } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 import type { EstoqueSubModule } from '../../types';
@@ -9,7 +9,6 @@ interface EstoqueSidebarProps {
   active: EstoqueSubModule;
   allowedSubModules?: EstoqueSubModule[];
   lowStockCount?: number;
-  lowWeighedCount?: number;
   onChange: (subModule: EstoqueSubModule) => void;
 }
 
@@ -21,7 +20,6 @@ const ITEMS: {
   activeIconColor: string;
 }[] = [
   { id: 'estoque', label: 'Controle de Estoque', mobileLabel: 'Estoque', icon: Package, activeIconColor: 'text-amber-400' },
-  { id: 'produtos-pesados', label: 'Produtos Pesados', mobileLabel: 'Pesados', icon: Scale, activeIconColor: 'text-emerald-400' },
   { id: 'fornecedores', label: 'Fornecedores', mobileLabel: 'Fornecedores', icon: Truck, activeIconColor: 'text-blue-400' },
   { id: 'balanco', label: 'Balanço de Estoque', mobileLabel: 'Balanço', icon: ClipboardCheck, activeIconColor: 'text-purple-400' },
 ];
@@ -30,7 +28,6 @@ export function EstoqueSidebar({
   active,
   allowedSubModules,
   lowStockCount = 0,
-  lowWeighedCount = 0,
   onChange,
 }: EstoqueSidebarProps) {
   const visibleItems = allowedSubModules
@@ -45,15 +42,10 @@ export function EstoqueSidebar({
         aria-label="Navegação móvel dos módulos de estoque"
         className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_25px_rgba(0,0,0,0.08)] px-2 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]"
       >
-        <div className="grid grid-cols-4 items-center w-full max-w-md mx-auto gap-1">
+        <div className="grid grid-cols-3 items-center w-full max-w-md mx-auto gap-1">
           {visibleItems.map(({ id, mobileLabel, icon: Icon }) => {
             const isActive = active === id;
-            const badgeCount =
-              id === 'estoque'
-                ? lowStockCount
-                : id === 'produtos-pesados'
-                ? lowWeighedCount
-                : 0;
+            const badgeCount = id === 'estoque' ? lowStockCount : 0;
             const showBadge = badgeCount > 0;
 
             return (
@@ -108,12 +100,7 @@ export function EstoqueSidebar({
 
           {visibleItems.map(({ id, label, icon: Icon, activeIconColor }) => {
             const isActive = active === id;
-            const badgeCount =
-              id === 'estoque'
-                ? lowStockCount
-                : id === 'produtos-pesados'
-                ? lowWeighedCount
-                : 0;
+            const badgeCount = id === 'estoque' ? lowStockCount : 0;
             const showBadge = badgeCount > 0;
 
             return (
