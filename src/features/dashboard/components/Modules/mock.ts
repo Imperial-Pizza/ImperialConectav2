@@ -32,11 +32,12 @@ export const modules: DashboardModule[] = [
   },
   {
     id: 'cozinha',
-    name: 'Cozinha',
-    desc: 'KDS, produção de pizzas e controle de forno',
+    name: 'Produção (Cozinha)',
+    desc: 'Registro de comandas, controle de forno, produtos especiais e ranking',
     icon: ChefHat,
     color: 'from-red-700 to-red-500',
-    available: false,
+    available: true,
+    href: '/producao',
   },
   {
     id: 'estoque',

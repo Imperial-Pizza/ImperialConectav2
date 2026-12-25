@@ -334,6 +334,39 @@ export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
       },
     ],
   },
+  {
+    slug: 'producao',
+    nome: 'Produção (Cozinha)',
+    descricao: 'Registro de comandas, acompanhamento de forno, produtos especiais e ranking da cozinha',
+    rota: '/producao',
+    icone: 'ChefHat',
+    status: 'ativo',
+    ordem: 6,
+    departamentosCodigos: ['ADM-01', 'COZ-01', 'DEP-01'],
+    subpaginas: [
+      {
+        slug: 'producao:operacao',
+        moduloSlug: 'producao',
+        nome: 'Operação da Cozinha',
+        descricao: 'Registro rápido de comandas, controle de forno, troca de montador e registro de erros',
+        icone: 'Flame',
+        acoesSuportadas: ['view', 'create', 'edit', 'delete'],
+        extrasSuportados: [
+          { code: 'avancar_status', label: 'Avançar Etapa da Comanda' },
+          { code: 'registrar_erro', label: 'Registrar Erro na Comanda' },
+          { code: 'encerrar_turno', label: 'Encerrar Cozinha' },
+        ],
+        endpoints: [
+          { method: 'GET', path: '/api/producao/comandas', acao: 'view', servico: 'producao' },
+          { method: 'POST', path: '/api/producao/comandas', acao: 'create', servico: 'producao' },
+          { method: 'PATCH', path: '/api/producao/comandas/{id}', acao: 'edit', servico: 'producao' },
+          { method: 'PATCH', path: '/api/producao/comandas/{id}/status', acao: 'avancar_status', servico: 'producao' },
+          { method: 'POST', path: '/api/producao/comandas/{id}/erros', acao: 'registrar_erro', servico: 'producao' },
+          { method: 'POST', path: '/api/producao/turno/encerrar', acao: 'encerrar_turno', servico: 'producao' },
+        ],
+      },
+    ],
+  },
 ];
 
 /**
