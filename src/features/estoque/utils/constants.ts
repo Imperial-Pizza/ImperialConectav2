@@ -3,6 +3,8 @@ export const CATEGORIAS_INSUMO = [
   'Frios & Laticínios',
   'Molhos',
   'Embutidos',
+  'Carnes',
+  'Recheios',
   'Hortifrúti',
   'Bebidas',
 ] as const;
@@ -19,7 +21,7 @@ export const CATEGORIAS_FORNECEDOR = [
   'Outros',
 ] as const;
 
-export const UNIDADES_INSUMO = ['kg', 'un', 'L', 'g', 'ml'] as const;
+export const UNIDADES_INSUMO = ['kg', 'un', 'L'] as const;
 
 export const PRECO_LABEL_POR_UNIDADE: Record<string, string> = {
   kg: 'Preço por Quilo',
