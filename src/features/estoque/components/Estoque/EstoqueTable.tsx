@@ -1,6 +1,6 @@
 'use client';
 
-import { Building2, Pencil, Trash2, Tag, ArrowUpDown, Printer } from 'lucide-react';
+import { Building2, Pencil, Trash2, Tag, ArrowUpDown, Printer, Scale } from 'lucide-react';
 import { isEstoqueBaixo, valorTotalInsumo } from '../../services/estoqueService';
 import { formatCurrency } from '../../utils/format';
 import { getPrecoLabelPorUnidade } from '../../utils/constants';
@@ -8,26 +8,31 @@ import type { Insumo } from '../../types';
 
 interface EstoqueTableProps {
   items: Insumo[];
+  weighedByInsumoId?: Record<number, number>;
   onEdit: (insumo: Insumo) => void;
   onDelete: (insumo: Insumo) => void;
   onQuickAdjust?: (insumo: Insumo) => void;
   onViewSupplier?: (insumo: Insumo) => void;
   onPrintEtiqueta?: (insumo: Insumo) => void;
+  onWeighProduct?: (insumo: Insumo) => void;
 }
 
 export function EstoqueTable({
   items,
+  weighedByInsumoId = {},
   onEdit,
   onDelete,
   onQuickAdjust,
   onViewSupplier,
   onPrintEtiqueta,
+  onWeighProduct,
 }: EstoqueTableProps) {
   return (
     <div className="space-y-3">
       {items.map((item) => {
         const baixo = isEstoqueBaixo(item);
         const total = valorTotalInsumo(item);
+        const pesoPesado = weighedByInsumoId[item.id] ?? 0;
         const numeroCodigo =
           String(item.codigo || item.id).replace(/\D/g, '').slice(-3) ||
           String(item.id).padStart(3, '0');
@@ -90,6 +95,13 @@ export function EstoqueTable({
                   <span className="text-[10px] font-mono font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 shrink-0">
                     {item.codigo}
                   </span>
+
+                  {pesoPesado > 0 && (
+                    <span className="px-2.5 py-0.5 rounded-lg text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200/80 flex items-center gap-1 shrink-0 font-mono">
+                      <Scale className="w-3 h-3 text-teal-600" />
+                      Pesado: {pesoPesado} kg
+                    </span>
+                  )}
                 </div>
 
                 {/* Linha 2: Métricas de Estoque, Preço e Valores */}
@@ -174,6 +186,19 @@ export function EstoqueTable({
               >
                 <Building2 className="w-4 h-4" />
               </button>
+
+              {/* Botão Fracionar / Enviar para Produto Pesado */}
+              {onWeighProduct && (
+                <button
+                  type="button"
+                  onClick={() => onWeighProduct(item)}
+                  title={`Pesar / porcionar ${item.nome} para Produtos Pesados`}
+                  aria-label={`Pesar ${item.nome}`}
+                  className="w-10 h-10 rounded-2xl bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200/80 flex items-center justify-center transition-all cursor-pointer shadow-2xs hover:scale-105 active:scale-95"
+                >
+                  <Scale className="w-4 h-4" />
+                </button>
+              )}
 
               {/* Botão Imprimir Etiqueta Térmica */}
               {onPrintEtiqueta && (

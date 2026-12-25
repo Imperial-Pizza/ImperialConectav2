@@ -1,6 +1,6 @@
 'use client';
 
-import { Pencil, Trash2, Building2, ArrowUpDown, Printer } from 'lucide-react';
+import { Pencil, Trash2, Building2, ArrowUpDown, Printer, Scale } from 'lucide-react';
 import { StatusBadge } from './StatusBadge';
 import { isEstoqueBaixo, valorTotalInsumo } from '../../services/estoqueService';
 import { formatCurrency } from '../../utils/format';
@@ -9,26 +9,31 @@ import type { Insumo } from '../../types';
 
 interface EstoqueCardsProps {
   items: Insumo[];
+  weighedByInsumoId?: Record<number, number>;
   onEdit: (insumo: Insumo) => void;
   onDelete: (insumo: Insumo) => void;
   onQuickAdjust?: (insumo: Insumo) => void;
   onViewSupplier?: (insumo: Insumo) => void;
   onPrintEtiqueta?: (insumo: Insumo) => void;
+  onWeighProduct?: (insumo: Insumo) => void;
 }
 
 export function EstoqueCards({
   items,
+  weighedByInsumoId = {},
   onEdit,
   onDelete,
   onQuickAdjust,
   onViewSupplier,
   onPrintEtiqueta,
+  onWeighProduct,
 }: EstoqueCardsProps) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
       {items.map((item) => {
         const baixo = isEstoqueBaixo(item);
         const total = valorTotalInsumo(item);
+        const pesoPesado = weighedByInsumoId[item.id] ?? 0;
         const percentualMin = item.min > 0 ? Math.round((item.qtd / item.min) * 100) : 100;
         const barWidth = Math.min(percentualMin, 100);
         const barColor = baixo ? 'bg-red-500' : percentualMin < 130 ? 'bg-amber-500' : 'bg-emerald-500';
@@ -73,6 +78,17 @@ export function EstoqueCards({
                   {item.qtd} {item.unidade}
                 </dd>
               </div>
+
+              {pesoPesado > 0 && (
+                <div className="flex justify-between items-center">
+                  <dt className="text-teal-700 font-medium flex items-center gap-1">
+                    <Scale className="w-3.5 h-3.5" /> Qtd. Pesada:
+                  </dt>
+                  <dd className="font-bold text-teal-700 font-mono">
+                    {pesoPesado} kg
+                  </dd>
+                </div>
+              )}
 
               {/* Barra de Progresso / Nível */}
               <div className="space-y-1 py-1">
@@ -128,6 +144,19 @@ export function EstoqueCards({
                 >
                   <ArrowUpDown className="w-3.5 h-3.5" />
                   <span>Ajustar</span>
+                </button>
+              )}
+
+              {/* Botão Fracionar / Enviar para Produto Pesado */}
+              {onWeighProduct && (
+                <button
+                  type="button"
+                  onClick={() => onWeighProduct(item)}
+                  title={`Pesar / porcionar ${item.nome} para Produtos Pesados`}
+                  aria-label={`Pesar ${item.nome}`}
+                  className="w-9 h-9 rounded-xl border border-teal-200/80 bg-teal-50 text-teal-700 hover:bg-teal-100 flex items-center justify-center transition-all cursor-pointer shadow-2xs hover:scale-105 active:scale-95 shrink-0"
+                >
+                  <Scale className="w-4 h-4" />
                 </button>
               )}
 

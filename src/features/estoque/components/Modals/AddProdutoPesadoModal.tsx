@@ -18,19 +18,32 @@ import { Portal } from '@/components/ui/Portal';
 import { CustomSelect } from '@/components/ui/CustomSelect';
 import { CATEGORIAS_PRODUTO_PESADO } from '../../utils/constants';
 import { formatCurrency } from '../../utils/format';
-import type { NovoProdutoPesado, ProdutoPesado } from '../../types';
+import type { Insumo, NovoProdutoPesado, ProdutoPesado } from '../../types';
 
 interface AddProdutoPesadoModalProps {
   open: boolean;
   initialData?: ProdutoPesado | null;
+  sourceInsumo?: Insumo | null;
   insumosDisponiveis?: string[];
   onClose: () => void;
   onSubmit: (dados: NovoProdutoPesado) => Promise<unknown> | void;
 }
 
+function splitKgGramas(valorKg: number): { kg: string; g: string } {
+  if (!valorKg || valorKg <= 0) return { kg: '', g: '' };
+  let kg = Math.floor(valorKg);
+  let g = Math.round((valorKg - kg) * 1000);
+  if (g >= 1000) {
+    kg += 1;
+    g = 0;
+  }
+  return { kg: String(kg), g: g > 0 ? String(g) : '' };
+}
+
 export function AddProdutoPesadoModal({
   open,
   initialData,
+  sourceInsumo,
   insumosDisponiveis = [],
   onClose,
   onSubmit,
@@ -39,9 +52,8 @@ export function AddProdutoPesadoModal({
   const [codigo, setCodigo] = useState('');
   const [categoria, setCategoria] = useState<string>(CATEGORIAS_PRODUTO_PESADO[0]);
   const [insumoOrigem, setInsumoOrigem] = useState('');
-  const [pesoUnitarioKg, setPesoUnitarioKg] = useState('5.0');
-  const [quantidadePacotes, setQuantidadePacotes] = useState('5');
-  const [pesoMinimoKg, setPesoMinimoKg] = useState('15');
+  const [pesoKg, setPesoKg] = useState('5');
+  const [pesoG, setPesoG] = useState('');
   const [custoPorKg, setCustoPorKg] = useState('32.90');
   const [lote, setLote] = useState('');
   const [dataPesagem, setDataPesagem] = useState(
@@ -59,14 +71,17 @@ export function AddProdutoPesadoModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
+    if (!open) return;
+
     if (initialData) {
       setNome(initialData.nome);
       setCodigo(initialData.codigo);
       setCategoria(initialData.categoria);
       setInsumoOrigem(initialData.insumoOrigem);
-      setPesoUnitarioKg(String(initialData.pesoUnitarioKg));
-      setQuantidadePacotes(String(initialData.quantidadePacotes));
-      setPesoMinimoKg(String(initialData.pesoMinimoKg));
+      const total = initialData.pesoTotalKg || initialData.pesoUnitarioKg * initialData.quantidadePacotes;
+      const split = splitKgGramas(total);
+      setPesoKg(split.kg);
+      setPesoG(split.g);
       setCustoPorKg(String(initialData.custoPorKg));
       setLote(initialData.lote);
       setDataPesagem(initialData.dataPesagem);
@@ -75,15 +90,34 @@ export function AddProdutoPesadoModal({
       setTemperatura(initialData.temperatura || '1°C a 4°C (Câmara Fria)');
       setResponsavel(initialData.responsavel);
       setObservacoes(initialData.observacoes || '');
+    } else if (sourceInsumo) {
+      const randomSuffix = Math.floor(100 + Math.random() * 900);
+      setNome(`${sourceInsumo.nome} (Pesado / Porcionado)`);
+      setCodigo(`PES-${randomSuffix}`);
+      setCategoria(CATEGORIAS_PRODUTO_PESADO[0]);
+      setInsumoOrigem(`${sourceInsumo.nome} (${sourceInsumo.codigo})`);
+      const sugestao = sourceInsumo.qtd > 0 ? Math.min(5, sourceInsumo.qtd) : 0;
+      const split = splitKgGramas(sugestao);
+      setPesoKg(split.kg);
+      setPesoG(split.g);
+      setCustoPorKg(String(sourceInsumo.custoUnitario ?? 0));
+      setLote(`LT-${randomSuffix}`);
+      setDataPesagem(new Date().toISOString().slice(0, 10));
+      const d = new Date();
+      d.setDate(d.getDate() + 7);
+      setDataValidade(d.toISOString().slice(0, 10));
+      setRendimentoPercentual('98');
+      setTemperatura('1°C a 4°C (Câmara Fria)');
+      setResponsavel('Equipe de Cozinha (Manhã)');
+      setObservacoes('');
     } else {
       const randomSuffix = Math.floor(100 + Math.random() * 900);
       setNome('');
       setCodigo(`PES-${randomSuffix}`);
       setCategoria(CATEGORIAS_PRODUTO_PESADO[0]);
       setInsumoOrigem(insumosDisponiveis[0] || '');
-      setPesoUnitarioKg('5.0');
-      setQuantidadePacotes('6');
-      setPesoMinimoKg('15');
+      setPesoKg('5');
+      setPesoG('');
       setCustoPorKg('32.90');
       setLote(`LT-${randomSuffix}`);
       setDataPesagem(new Date().toISOString().slice(0, 10));
@@ -95,19 +129,24 @@ export function AddProdutoPesadoModal({
       setResponsavel('Equipe de Cozinha (Manhã)');
       setObservacoes('');
     }
-  }, [initialData, open, insumosDisponiveis]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialData, sourceInsumo, open]);
 
   if (!open) return null;
 
-  const numPesoUnit = parseFloat(pesoUnitarioKg) || 0;
-  const numPacotes = parseInt(quantidadePacotes, 10) || 0;
+  const numKg = parseFloat(pesoKg) || 0;
+  const numG = parseFloat(pesoG) || 0;
   const numCusto = parseFloat(custoPorKg) || 0;
-  const pesoTotalCalculado = Number((numPesoUnit * numPacotes).toFixed(2));
+  const pesoTotalCalculado = Number((numKg + numG / 1000).toFixed(3));
   const valorTotalCalculado = Number((pesoTotalCalculado * numCusto).toFixed(2));
+  const excedeEstoqueOrigem = Boolean(sourceInsumo && pesoTotalCalculado > sourceInsumo.qtd);
+  const saldoRestanteOrigem = sourceInsumo
+    ? Math.max(0, Number((sourceInsumo.qtd - pesoTotalCalculado).toFixed(3)))
+    : null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nome.trim()) return;
+    if (!nome.trim() || pesoTotalCalculado <= 0 || excedeEstoqueOrigem) return;
 
     setIsSubmitting(true);
     try {
@@ -115,10 +154,11 @@ export function AddProdutoPesadoModal({
         codigo: codigo.trim() || `PES-${Date.now().toString().slice(-3)}`,
         nome: nome.trim(),
         categoria,
+        insumoOrigemId: sourceInsumo?.id ?? initialData?.insumoOrigemId ?? null,
         insumoOrigem: insumoOrigem.trim(),
-        pesoUnitarioKg: numPesoUnit,
-        quantidadePacotes: numPacotes,
-        pesoMinimoKg: parseFloat(pesoMinimoKg) || 0,
+        pesoUnitarioKg: pesoTotalCalculado,
+        quantidadePacotes: 1,
+        pesoMinimoKg: initialData?.pesoMinimoKg ?? 0,
         custoPorKg: numCusto,
         dataPesagem,
         dataValidade,
@@ -247,77 +287,77 @@ export function AddProdutoPesadoModal({
                 </div>
               </div>
 
-              {/* Bloco de Balança & Fracionamento */}
-              <div className="p-4 bg-emerald-50/50 border border-emerald-100 rounded-2xl space-y-3">
-                <div className="flex items-center gap-2 text-emerald-800 font-bold text-xs">
-                  <Scale className="w-4 h-4 text-emerald-600" />
-                  <span>Configuração de Pesagem & Porções</span>
-                </div>
+              {/* Quantidade Pesada (kg + g) */}
+              <div className="space-y-2">
+                {sourceInsumo && (
+                  <div
+                    className={`p-3 rounded-2xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                      excedeEstoqueOrigem
+                        ? 'bg-red-50 border-red-200 text-red-700'
+                        : 'bg-teal-50/70 border-teal-200 text-teal-900'
+                    }`}
+                  >
+                    <div>
+                      <strong>Estoque atual de {sourceInsumo.nome}:</strong>{' '}
+                      <span className="font-mono font-bold">
+                        {sourceInsumo.qtd} {sourceInsumo.unidade}
+                      </span>
+                    </div>
+                    <div className="font-mono text-[11px]">
+                      {excedeEstoqueOrigem
+                        ? 'Quantidade maior que o estoque disponível!'
+                        : `Restará no estoque: ${saldoRestanteOrigem} ${sourceInsumo.unidade}`}
+                    </div>
+                  </div>
+                )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                   <div>
-                    <label className="block text-[10px] font-bold text-emerald-900 uppercase tracking-wider mb-1">
-                      Peso por Pacote (kg)
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Quantidade Pesada (kg)
                     </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min="0.1"
-                      required
-                      value={pesoUnitarioKg}
-                      onChange={(e) => setPesoUnitarioKg(e.target.value)}
-                      placeholder="5.0"
-                      className="w-full px-3 py-2 bg-white border border-emerald-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                    />
+                    <div className="relative">
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        required={pesoG.trim() === ''}
+                        value={pesoKg}
+                        onChange={(e) => setPesoKg(e.target.value)}
+                        placeholder="5"
+                        className="w-full px-3 py-2 pr-9 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">
+                        kg
+                      </span>
+                    </div>
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-bold text-emerald-900 uppercase tracking-wider mb-1">
-                      Qtd de Pacotes
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Gramas (g)
                     </label>
-                    <input
-                      type="number"
-                      min="1"
-                      required
-                      value={quantidadePacotes}
-                      onChange={(e) => setQuantidadePacotes(e.target.value)}
-                      placeholder="6"
-                      className="w-full px-3 py-2 bg-white border border-emerald-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                    />
+                    <div className="relative">
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={pesoG}
+                        onChange={(e) => setPesoG(e.target.value)}
+                        placeholder="0"
+                        className="w-full px-3 py-2 pr-8 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">
+                        g
+                      </span>
+                    </div>
                   </div>
 
-                  <div>
-                    <label className="block text-[10px] font-bold text-emerald-900 uppercase tracking-wider mb-1">
-                      Estoque Mínimo (kg)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.5"
-                      min="0"
-                      required
-                      value={pesoMinimoKg}
-                      onChange={(e) => setPesoMinimoKg(e.target.value)}
-                      placeholder="15"
-                      className="w-full px-3 py-2 bg-white border border-emerald-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                    />
-                  </div>
-                </div>
-
-                {/* Box de Pré-visualização de Peso Total */}
-                <div className="bg-white p-3 rounded-xl border border-emerald-200/80 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2">
-                    <Boxes className="w-4 h-4 text-emerald-600" />
-                    <span className="text-slate-600">Total em Estoque calculado:</span>
-                    <strong className="text-emerald-700 font-mono text-sm">
-                      {pesoTotalCalculado} kg
+                  <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
+                    <span className="text-slate-600 font-medium">Total:</span>
+                    <strong className="text-emerald-700 font-mono">
+                      {pesoTotalCalculado} kg ({formatCurrency(valorTotalCalculado)})
                     </strong>
-                    <span className="text-[11px] text-slate-400">
-                      ({numPacotes} pacotes de {numPesoUnit}kg)
-                    </span>
-                  </div>
-
-                  <div className="font-mono text-slate-700 font-bold">
-                    Custo Total: {formatCurrency(valorTotalCalculado)}
                   </div>
                 </div>
               </div>
@@ -454,7 +494,7 @@ export function AddProdutoPesadoModal({
 
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || excedeEstoqueOrigem || pesoTotalCalculado <= 0}
                   className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer disabled:opacity-50 flex items-center gap-2"
                 >
                   {isSubmitting ? (

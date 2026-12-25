@@ -111,6 +111,8 @@ export interface ProdutoPesado {
   nome: string;
   /** Categoria do produto pesado */
   categoria: string;
+  /** ID do insumo de origem vinculado no banco */
+  insumoOrigemId?: number | null;
   /** Insumo de origem que foi fracionado/pesado (ex: Muçarela em Peça) */
   insumoOrigem: string;
   /** Peso unitário de cada pacote/porção em kg (ex: 5 para 5kg) */

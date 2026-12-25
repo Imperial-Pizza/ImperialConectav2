@@ -45,7 +45,7 @@ export function QuickStockModal({
   const qtdAtual = insumo.qtd;
   const valorQtd = parseFloat(quantidade) || 0;
   const delta = tipo === 'entrada' ? valorQtd : -valorQtd;
-  const novoSaldo = Math.max(0, Number((qtdAtual + delta).toFixed(2)));
+  const novoSaldo = Math.max(0, Number((qtdAtual + delta).toFixed(3)));
   const passaraParaNormal = qtdAtual <= insumo.min && novoSaldo > insumo.min;
   const passaraParaBaixo = qtdAtual > insumo.min && novoSaldo <= insumo.min;
 
@@ -159,8 +159,8 @@ export function QuickStockModal({
                   <input
                     id="quick-quantidade"
                     type="number"
-                    step="0.01"
-                    min="0.01"
+                    step="0.001"
+                    min="0.001"
                     value={quantidade}
                     onChange={(e) => setQuantidade(e.target.value)}
                     placeholder="0.00"
