@@ -11,6 +11,7 @@ interface InventoryStockInfoProps {
   unidade: string;
   pesoPesado: number;
   isBaixo: boolean;
+  onClickPesoPesado?: () => void;
 }
 
 export function InventoryStockInfo({
@@ -19,6 +20,7 @@ export function InventoryStockInfo({
   unidade,
   pesoPesado,
   isBaixo,
+  onClickPesoPesado,
 }: InventoryStockInfoProps) {
   return (
     <div className="flex items-center gap-2 flex-wrap min-w-0">
@@ -49,7 +51,15 @@ export function InventoryStockInfo({
         <Tooltip>
           <TooltipTrigger
             render={
-              <span className="inline-flex items-center gap-1 rounded-md border border-teal-200/70 bg-teal-50/80 px-2 py-0.5 text-xs font-medium text-teal-700 tabular-nums cursor-default" />
+              onClickPesoPesado ? (
+                <button
+                  type="button"
+                  onClick={onClickPesoPesado}
+                  className="inline-flex items-center gap-1 rounded-md border border-teal-200/70 bg-teal-50/80 hover:bg-teal-100/80 hover:border-teal-300 px-2 py-0.5 text-xs font-medium text-teal-700 tabular-nums cursor-pointer transition-colors"
+                />
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-md border border-teal-200/70 bg-teal-50/80 px-2 py-0.5 text-xs font-medium text-teal-700 tabular-nums cursor-default" />
+              )
             }
           >
             <Scale className="size-3 text-teal-600 shrink-0" />
@@ -58,7 +68,9 @@ export function InventoryStockInfo({
             </span>
           </TooltipTrigger>
           <TooltipContent>
-            Quantidade fracionada / pesada vinculada a este insumo
+            {onClickPesoPesado
+              ? 'Quantidade pesada / porcionada — clique para dar baixa'
+              : 'Quantidade fracionada / pesada vinculada a este insumo'}
           </TooltipContent>
         </Tooltip>
       )}

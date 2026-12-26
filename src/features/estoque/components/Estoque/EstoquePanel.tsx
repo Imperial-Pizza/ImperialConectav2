@@ -24,9 +24,8 @@ interface EstoquePanelProps {
   onAddInsumo: () => void;
   onEditInsumo: (insumo: Insumo) => void;
   onDeleteInsumo: (insumo: Insumo) => void;
-  onWeighInsumo?: (insumo: Insumo) => void;
+  onWeighInsumo?: (insumo: Insumo, mode?: 'pesar' | 'saida') => void;
   onNavigateToFornecedores?: () => void;
-  onNavigateToBalanco?: () => void;
 }
 
 const ITEMS_PER_PAGE = 10;
@@ -40,7 +39,6 @@ export function EstoquePanel({
   onDeleteInsumo,
   onWeighInsumo,
   onNavigateToFornecedores,
-  onNavigateToBalanco,
 }: EstoquePanelProps) {
   const {
     items,
@@ -110,8 +108,13 @@ export function EstoquePanel({
         `Estoque de ${adjustingInsumo.nome} atualizado para ${novoSaldo} ${adjustingInsumo.unidade}!`
       );
       setAdjustingInsumo(null);
-    } catch {
-      toast.error('Não foi possível movimentar o estoque.');
+    } catch (err) {
+      toast.error(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Não foi possível movimentar o estoque.'
+      );
+      throw err;
     }
   };
 
@@ -131,6 +134,8 @@ export function EstoquePanel({
         categoria={categoria}
         statusFilter={statusFilter}
         viewMode={viewMode}
+        totalCount={items.length}
+        filteredCount={filteredItems.length}
         onSearchChange={setSearch}
         onCategoriaChange={setCategoria}
         onStatusFilterChange={setStatusFilter}
@@ -139,7 +144,6 @@ export function EstoquePanel({
         onExportCsv={() => exportarCsv(items)}
         onExportExcel={() => exportarExcel(items)}
         onAddInsumo={onAddInsumo}
-        onNavigateToBalanco={onNavigateToBalanco}
       />
 
       {isLoading ? (

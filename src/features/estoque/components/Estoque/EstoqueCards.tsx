@@ -11,7 +11,7 @@ interface EstoqueCardsProps {
   onQuickAdjust?: (insumo: Insumo) => void;
   onViewSupplier?: (insumo: Insumo) => void;
   onPrintEtiqueta?: (insumo: Insumo) => void;
-  onWeighProduct?: (insumo: Insumo) => void;
+  onWeighProduct?: (insumo: Insumo, mode?: 'pesar' | 'saida') => void;
 }
 
 export function EstoqueCards({

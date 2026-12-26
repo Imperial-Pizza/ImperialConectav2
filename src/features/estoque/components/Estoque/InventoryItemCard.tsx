@@ -19,7 +19,7 @@ export interface InventoryItemCardProps {
   onQuickAdjust?: (insumo: Insumo) => void;
   onViewSupplier?: (insumo: Insumo) => void;
   onPrintEtiqueta?: (insumo: Insumo) => void;
-  onWeighProduct?: (insumo: Insumo) => void;
+  onWeighProduct?: (insumo: Insumo, mode?: 'pesar' | 'saida') => void;
 }
 
 export function InventoryItemCard({
@@ -65,6 +65,9 @@ export function InventoryItemCard({
                 unidade={item.unidade}
                 pesoPesado={pesoPesado}
                 isBaixo={isBaixo}
+                onClickPesoPesado={
+                  onWeighProduct ? () => onWeighProduct(item, 'saida') : undefined
+                }
               />
             </div>
 
@@ -118,6 +121,9 @@ export function InventoryItemCard({
             unidade={item.unidade}
             pesoPesado={pesoPesado}
             isBaixo={isBaixo}
+            onClickPesoPesado={
+              onWeighProduct ? () => onWeighProduct(item, 'saida') : undefined
+            }
           />
         </div>
 

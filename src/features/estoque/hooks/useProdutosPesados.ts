@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import {
+  baixarProdutoPesadoPorInsumo,
   createProdutoPesado,
   deleteProdutoPesado as deleteProdutoPesadoService,
   fetchProdutosPesados,
@@ -126,6 +127,19 @@ export function useProdutosPesados() {
     return { novaQtd, novoPesoTotal };
   };
 
+  const darBaixaPesadoInsumo = async (
+    insumoId: number,
+    quantidade: number,
+    motivo?: string
+  ) => {
+    const qtdLimpa = Math.abs(Number(quantidade.toFixed(3)));
+    if (!Number.isFinite(qtdLimpa) || qtdLimpa <= 0) return 0;
+
+    const resultado = await baixarProdutoPesadoPorInsumo(insumoId, qtdLimpa, motivo);
+    setItems(resultado.produtosPesados);
+    return resultado.saldoPesadoNovo;
+  };
+
   return {
     items,
     filteredItems,
@@ -145,6 +159,7 @@ export function useProdutosPesados() {
     editProdutoPesado,
     deleteProdutoPesado,
     ajustarPacotes,
+    darBaixaPesadoInsumo,
   };
 }
 

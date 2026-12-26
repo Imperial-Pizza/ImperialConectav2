@@ -143,7 +143,7 @@ export function useEstoque() {
     const resultado = await movimentarInsumo(
       id,
       delta > 0 ? 'entrada' : 'saida',
-      Math.abs(Number(delta.toFixed(2))),
+      Math.abs(Number(delta.toFixed(3))),
       'Ajuste Rápido',
     );
     const novaQtd = Number(resultado?.saldo_novo ?? resultado?.insumo?.qtd);

@@ -1,4 +1,4 @@
-﻿import { estoqueApi } from '../apis/estoqueApi';
+import { estoqueApi } from '../apis/estoqueApi';
 import type { NovoProdutoPesado, ProdutoPesado } from '../types';
 
 /**
@@ -40,6 +40,17 @@ export async function ajustarPacotesPesado(
   delta: number
 ): Promise<{ id: number; quantidadePacotes: number; pesoTotalKg: number }> {
   return estoqueApi.ajustarPacotesPesado(id, delta);
+}
+
+/**
+ * Registra saída / baixa em kg ou gramas do saldo pesado vinculado a um insumo
+ */
+export async function baixarProdutoPesadoPorInsumo(
+  insumoId: number,
+  quantidade: number,
+  motivo?: string
+) {
+  return estoqueApi.baixarProdutoPesadoPorInsumo(insumoId, quantidade, motivo);
 }
 
 /**

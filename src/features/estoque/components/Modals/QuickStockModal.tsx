@@ -7,8 +7,6 @@ import {
   ArrowUpRight,
   Check,
   Package,
-  Plus,
-  Minus,
   X,
   Save,
   Loader2,
@@ -23,6 +21,20 @@ interface QuickStockModalProps {
   onConfirm: (delta: number) => Promise<void> | void;
 }
 
+const SUB_UNIDADE_POR_UNIDADE: Record<string, string> = {
+  kg: 'g',
+  KG: 'g',
+  L: 'ml',
+  l: 'ml',
+};
+
+interface AtalhoMovimentacao {
+  label: string;
+  valor: number;
+  inteira: string;
+  sub: string;
+}
+
 export function QuickStockModal({
   open,
   insumo,
@@ -30,43 +42,102 @@ export function QuickStockModal({
   onConfirm,
 }: QuickStockModalProps) {
   const [tipo, setTipo] = useState<'entrada' | 'saida'>('entrada');
-  const [quantidade, setQuantidade] = useState<string>('10');
+  const [quantidade, setQuantidade] = useState<string>('');
+  const [qtdComposta, setQtdComposta] = useState<{ inteira: string; sub: string }>({
+    inteira: '',
+    sub: '',
+  });
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (open) {
-      setQuantidade('10');
+      setQuantidade('');
+      setQtdComposta({ inteira: '', sub: '' });
       setTipo('entrada');
     }
-  }, [open]);
+  }, [open, insumo?.id]);
 
   if (!insumo) return null;
 
-  const qtdAtual = insumo.qtd;
-  const valorQtd = parseFloat(quantidade) || 0;
-  const delta = tipo === 'entrada' ? valorQtd : -valorQtd;
-  const novoSaldo = Math.max(0, Number((qtdAtual + delta).toFixed(3)));
-  const passaraParaNormal = qtdAtual <= insumo.min && novoSaldo > insumo.min;
-  const passaraParaBaixo = qtdAtual > insumo.min && novoSaldo <= insumo.min;
+  const subUnidade = SUB_UNIDADE_POR_UNIDADE[insumo.unidade];
+  const qtdAtual = Number(insumo.qtd.toFixed(3));
 
-  const handleFastAdd = (val: number) => {
-    setQuantidade(String(val));
+  const inteiraNum = Math.max(0, parseFloat(qtdComposta.inteira) || 0);
+  const subNum = Math.max(0, parseFloat(qtdComposta.sub) || 0);
+  const valorQtd = subUnidade
+    ? Number((inteiraNum + subNum / 1000).toFixed(3))
+    : Number((Math.max(0, parseFloat(quantidade) || 0)).toFixed(3));
+
+  const delta = tipo === 'entrada' ? valorQtd : -valorQtd;
+  const saldoCalculado = Number((qtdAtual + delta).toFixed(3));
+  const excedeSaldo = tipo === 'saida' && valorQtd > qtdAtual;
+  const excedeLimite =
+    valorQtd > 9999999.999 || (tipo === 'entrada' && saldoCalculado > 9999999.999);
+  const novoSaldo = Math.max(0, saldoCalculado);
+  const passaraParaNormal =
+    valorQtd > 0 && !excedeSaldo && qtdAtual <= insumo.min && novoSaldo > insumo.min;
+  const passaraParaBaixo =
+    valorQtd > 0 && !excedeSaldo && qtdAtual > insumo.min && novoSaldo <= insumo.min;
+
+  const updateQtdComposta = (parte: 'inteira' | 'sub', valor: string) => {
+    if (valor !== '' && Number(valor) < 0) return;
+    setQtdComposta((prev) => ({ ...prev, [parte]: valor }));
+  };
+
+  const atalhos: AtalhoMovimentacao[] = subUnidade
+    ? tipo === 'entrada'
+      ? [
+          { label: `500 ${subUnidade}`, valor: 0.5, inteira: '', sub: '500' },
+          { label: `1 ${insumo.unidade}`, valor: 1, inteira: '1', sub: '' },
+          { label: `5 ${insumo.unidade}`, valor: 5, inteira: '5', sub: '' },
+          { label: `10 ${insumo.unidade}`, valor: 10, inteira: '10', sub: '' },
+          { label: `20 ${insumo.unidade}`, valor: 20, inteira: '20', sub: '' },
+        ]
+      : [
+          { label: `100 ${subUnidade}`, valor: 0.1, inteira: '', sub: '100' },
+          { label: `250 ${subUnidade}`, valor: 0.25, inteira: '', sub: '250' },
+          { label: `500 ${subUnidade}`, valor: 0.5, inteira: '', sub: '500' },
+          { label: `1 ${insumo.unidade}`, valor: 1, inteira: '1', sub: '' },
+          { label: `5 ${insumo.unidade}`, valor: 5, inteira: '5', sub: '' },
+        ]
+    : (tipo === 'entrada' ? [5, 10, 20, 50] : [1, 2, 5, 10]).map((val) => ({
+        label: `${val} ${insumo.unidade}`,
+        valor: val,
+        inteira: String(val),
+        sub: '',
+      }));
+
+  const handleFastAdd = (atalho: AtalhoMovimentacao) => {
+    if (subUnidade) {
+      setQtdComposta({ inteira: atalho.inteira, sub: atalho.sub });
+    } else {
+      setQuantidade(String(atalho.valor));
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (valorQtd <= 0) return;
+    if (valorQtd <= 0 || excedeSaldo || excedeLimite) return;
 
     setIsSaving(true);
     try {
       await onConfirm(delta);
       onClose();
+    } catch {
+      // Erro já exibido pelo componente pai; mantém o modal aberto para ajuste
     } finally {
       setIsSaving(false);
     }
   };
 
-  const fastValues = tipo === 'entrada' ? [5, 10, 20, 50] : [1, 2, 5, 10];
+  const formatMovimentacaoResumo = () => {
+    if (valorQtd <= 0) return `0 ${insumo.unidade}`;
+    const sinal = tipo === 'entrada' ? '+' : '-';
+    if (subUnidade && valorQtd < 1) {
+      return `${sinal}${valorQtd} ${insumo.unidade} (${Math.round(valorQtd * 1000)} ${subUnidade})`;
+    }
+    return `${sinal}${valorQtd} ${insumo.unidade}`;
+  };
 
   return (
     <Portal>
@@ -147,46 +218,97 @@ export function QuickStockModal({
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Campo Quantidade */}
+              {/* Campo Quantidade (Composto kg+g / L+ml igual ao Modal Principal, ou simples) */}
               <div>
                 <label
                   htmlFor="quick-quantidade"
-                  className="block text-xs font-bold text-slate-700 mb-1"
+                  className="block text-xs font-bold text-slate-700 mb-1.5"
                 >
-                  Quantidade a {tipo === 'entrada' ? 'adicionar' : 'dar baixa'} ({insumo.unidade})
+                  Quantidade a {tipo === 'entrada' ? 'adicionar' : 'dar baixa'}{' '}
+                  ({subUnidade ? `${insumo.unidade} / ${subUnidade}` : insumo.unidade})
                 </label>
-                <div className="relative">
-                  <input
-                    id="quick-quantidade"
-                    type="number"
-                    step="0.001"
-                    min="0.001"
-                    value={quantidade}
-                    onChange={(e) => setQuantidade(e.target.value)}
-                    placeholder="0.00"
-                    autoFocus
-                    className="w-full px-4 py-3 rounded-2xl border border-slate-200 text-base font-black font-mono focus:outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/10 bg-slate-50 focus:bg-white text-slate-800"
-                    required
-                  />
-                  <span className="absolute right-4 top-1/2 -translate-y-1/2 font-bold text-xs text-slate-400 uppercase">
-                    {insumo.unidade}
-                  </span>
-                </div>
+
+                {subUnidade ? (
+                  <div className="space-y-1.5">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="relative">
+                        <input
+                          id="quick-quantidade"
+                          type="number"
+                          min={0}
+                          max={9999999}
+                          step="1"
+                          value={qtdComposta.inteira}
+                          onChange={(e) => updateQtdComposta('inteira', e.target.value)}
+                          placeholder="0"
+                          autoFocus
+                          required={qtdComposta.sub.trim() === ''}
+                          className="w-full px-4 py-3 pr-11 rounded-2xl border border-slate-200 text-base font-black font-mono focus:outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/10 bg-slate-50/70 hover:bg-slate-50 focus:bg-white text-slate-800 transition-all"
+                        />
+                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 font-bold text-xs text-slate-400 pointer-events-none">
+                          {insumo.unidade}
+                        </span>
+                      </div>
+
+                      <div className="relative">
+                        <input
+                          id="quick-quantidade-sub"
+                          type="number"
+                          min={0}
+                          max={999999}
+                          step="1"
+                          value={qtdComposta.sub}
+                          onChange={(e) => updateQtdComposta('sub', e.target.value)}
+                          placeholder="0"
+                          aria-label={`Quantidade em ${subUnidade}`}
+                          className="w-full px-4 py-3 pr-11 rounded-2xl border border-slate-200 text-base font-black font-mono focus:outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/10 bg-slate-50/70 hover:bg-slate-50 focus:bg-white text-slate-800 transition-all"
+                        />
+                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 font-bold text-xs text-slate-400 pointer-events-none">
+                          {subUnidade}
+                        </span>
+                      </div>
+                    </div>
+
+                    {valorQtd > 0 && (
+                      <p className="text-[11px] text-slate-400 font-mono pl-1">
+                        Total: {valorQtd.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} {insumo.unidade}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="relative">
+                    <input
+                      id="quick-quantidade"
+                      type="number"
+                      step="0.001"
+                      min="0.001"
+                      value={quantidade}
+                      onChange={(e) => setQuantidade(e.target.value)}
+                      placeholder="0"
+                      autoFocus
+                      className="w-full px-4 py-3 pr-12 rounded-2xl border border-slate-200 text-base font-black font-mono focus:outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/10 bg-slate-50/70 hover:bg-slate-50 focus:bg-white text-slate-800 transition-all"
+                      required
+                    />
+                    <span className="absolute right-4 top-1/2 -translate-y-1/2 font-bold text-xs text-slate-400">
+                      {insumo.unidade}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Botões de atalho rápido */}
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-bold text-slate-400 uppercase mr-0.5">
                   Atalhos:
                 </span>
-                {fastValues.map((val) => (
+                {atalhos.map((atalho) => (
                   <button
-                    key={val}
+                    key={atalho.label}
                     type="button"
-                    onClick={() => handleFastAdd(val)}
+                    onClick={() => handleFastAdd(atalho)}
                     className="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
                   >
-                    {tipo === 'entrada' ? `+${val}` : `-${val}`} {insumo.unidade}
+                    {tipo === 'entrada' ? `+${atalho.label}` : `-${atalho.label}`}
                   </button>
                 ))}
               </div>
@@ -207,7 +329,7 @@ export function QuickStockModal({
                       tipo === 'entrada' ? 'text-emerald-600' : 'text-amber-600'
                     }`}
                   >
-                    {tipo === 'entrada' ? `+${valorQtd}` : `-${valorQtd}`} {insumo.unidade}
+                    {formatMovimentacaoResumo()}
                   </span>
                 </div>
 
@@ -217,6 +339,20 @@ export function QuickStockModal({
                     {novoSaldo} {insumo.unidade}
                   </span>
                 </div>
+
+                {excedeSaldo && (
+                  <p className="text-[11px] font-bold text-red-600 flex items-center gap-1 pt-1">
+                    <span>
+                      ⚠️ Saldo insuficiente! Disponível em estoque: {qtdAtual} {insumo.unidade}.
+                    </span>
+                  </p>
+                )}
+
+                {excedeLimite && (
+                  <p className="text-[11px] font-bold text-red-600 flex items-center gap-1 pt-1">
+                    <span>⚠️ Quantidade excede o limite máximo permitido (9.999.999,999).</span>
+                  </p>
+                )}
 
                 {passaraParaNormal && (
                   <p className="text-[11px] font-bold text-emerald-600 flex items-center gap-1 pt-1">
@@ -244,7 +380,7 @@ export function QuickStockModal({
                 </button>
                 <button
                   type="submit"
-                  disabled={isSaving || valorQtd <= 0}
+                  disabled={isSaving || valorQtd <= 0 || excedeSaldo || excedeLimite}
                   className="px-5 py-2.5 rounded-xl text-white text-xs font-bold shadow-md transition-all cursor-pointer disabled:opacity-50 flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20 active:scale-[0.98]"
                 >
                   {isSaving ? (

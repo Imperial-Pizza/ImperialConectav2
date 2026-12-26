@@ -130,22 +130,6 @@ export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
           { method: 'DELETE', path: '/api/fornecedores/{id}', acao: 'delete', servico: 'estoque' },
         ],
       },
-      {
-        slug: 'estoque:balanco',
-        moduloSlug: 'estoque',
-        nome: 'Balanço de Estoque',
-        descricao: 'Auditoria física, contagem de inventário e histórico de divergências',
-        icone: 'ClipboardCheck',
-        acoesSuportadas: ['view'],
-        extrasSuportados: [
-          { code: 'finalize', label: 'Finalizar Balanço' },
-        ],
-        endpoints: [
-          { method: 'GET', path: '/api/balanco/preparar', acao: 'view', servico: 'estoque' },
-          { method: 'GET', path: '/api/balanco/historico', acao: 'view', servico: 'estoque' },
-          { method: 'POST', path: '/api/balanco/finalizar', acao: 'finalize', servico: 'estoque' },
-        ],
-      },
     ],
   },
   {
