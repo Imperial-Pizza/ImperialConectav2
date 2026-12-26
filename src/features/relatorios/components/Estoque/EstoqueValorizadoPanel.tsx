@@ -87,9 +87,16 @@ export function EstoqueValorizadoPanel({ estoque }: EstoqueValorizadoPanelProps)
     let acumulado = 0;
     const enriquecidos: InsumoValorizado[] = ordenados.map((item) => {
       const pct = valorTotalGeral > 0 ? (item.valorTotal / valorTotalGeral) * 100 : 0;
+      const acumuladoAnterior = acumulado;
       acumulado += pct;
       const curva: CurvaAbc =
-        item.valorTotal === 0 ? 'C' : acumulado <= 80 ? 'A' : acumulado <= 95 ? 'B' : 'C';
+        item.valorTotal === 0
+          ? 'C'
+          : acumuladoAnterior < 80
+            ? 'A'
+            : acumuladoAnterior < 95
+              ? 'B'
+              : 'C';
       return {
         ...item,
         percentualTotal: pct,
