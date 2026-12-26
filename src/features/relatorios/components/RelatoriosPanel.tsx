@@ -20,6 +20,33 @@ const RELATORIOS_INICIAIS: RelatorioCatalogoItem[] = [
     tags: ['CMV'],
   },
   {
+    id: 'cmv-historico',
+    codigo: 'REL-CMV-02',
+    titulo: 'Histórico de Fechamentos de CMV',
+    categoria: 'Financeiro',
+    descricao:
+      'Evolução do CMV% ao longo dos fechamentos oficiais, gráfico de tendência e comparação com a meta.',
+    tags: ['CMV', 'Histórico'],
+  },
+  {
+    id: 'estoque-valorizado',
+    codigo: 'REL-EST-01',
+    titulo: 'Posição de Estoque Valorizado',
+    categoria: 'Estoque',
+    descricao:
+      'Valor total em R$ por insumo e categoria, classificação Curva ABC e alertas de itens críticos ou zerados.',
+    tags: ['Curva ABC', 'Valorizado'],
+  },
+  {
+    id: 'estoque-movimentacoes',
+    codigo: 'REL-EST-02',
+    titulo: 'Movimentações de Estoque',
+    categoria: 'Estoque',
+    descricao:
+      'Histórico de entradas e saídas por período, saldo anterior/novo, motivos e responsável pelo registro.',
+    tags: ['Entradas', 'Saídas'],
+  },
+  {
     id: 'presenca-equipe',
     codigo: 'REL-PNT-01',
     titulo: 'Presença da Equipe',
@@ -47,13 +74,15 @@ export function RelatoriosPanel() {
   }, [search]);
 
   const handleSelectRelatorio = (item: RelatorioCatalogoItem) => {
-    if (item.id === 'cmv-apuracao') {
-      router.push('/relatorios/cmv');
-      return;
-    }
-    if (item.id === 'presenca-equipe') {
-      router.push('/relatorios/presenca');
-    }
+    const rotas: Record<string, string> = {
+      'cmv-apuracao': '/relatorios/cmv',
+      'cmv-historico': '/relatorios/cmv-historico',
+      'estoque-valorizado': '/relatorios/estoque-valorizado',
+      'estoque-movimentacoes': '/relatorios/movimentacoes',
+      'presenca-equipe': '/relatorios/presenca',
+    };
+    const rota = rotas[item.id];
+    if (rota) router.push(rota);
   };
 
   return (

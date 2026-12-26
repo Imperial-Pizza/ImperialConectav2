@@ -198,6 +198,15 @@ export const estoqueApi = {
     await handle<void>(response, 'Erro ao deletar insumo do banco');
   },
 
+  listarMovimentacoesInsumos: async (params?: { insumoId?: number; limit?: number }): Promise<any[]> => {
+    const url = new URL(`${API_URL}/insumos/movimentacoes`);
+    if (params?.insumoId) url.searchParams.set('insumo_id', String(params.insumoId));
+    if (params?.limit) url.searchParams.set('limit', String(params.limit));
+
+    const response = await fetch(url.toString(), { headers: headers() });
+    return handle<any[]>(response, 'Erro ao carregar movimentações de estoque');
+  },
+
   registrarMovimentacao: async (
     id: number,
     tipo: 'entrada' | 'saida',
@@ -570,10 +579,23 @@ export const estoqueApi = {
     estoqueInicial: number;
     comprasPeriodo: number;
     estoqueFinal: number;
+    cmvValor?: number;
     faturamentoTotal: number;
+    cmvPercentual?: number;
+    margemValor?: number;
+    statusDiagnostico?: string;
     responsavel: string;
+    observacoes?: string;
   }) => {
     const hoje = new Date().toISOString().slice(0, 10);
+    const cmvValor =
+      dados.cmvValor ??
+      Math.max(0, dados.estoqueInicial + dados.comprasPeriodo - dados.estoqueFinal);
+    const cmvPercentual =
+      dados.cmvPercentual ??
+      (dados.faturamentoTotal > 0 ? (cmvValor / dados.faturamentoTotal) * 100 : 0);
+    const margemValor = dados.margemValor ?? dados.faturamentoTotal - cmvValor;
+
     const payload = {
       periodo_tipo: dados.periodo,
       periodo: dados.periodo,
@@ -583,9 +605,14 @@ export const estoqueApi = {
       compras: dados.comprasPeriodo,
       compras_periodo: dados.comprasPeriodo,
       estoque_final: dados.estoqueFinal,
+      cmv_valor: Number(cmvValor.toFixed(2)),
       faturamento: dados.faturamentoTotal,
       faturamento_total: dados.faturamentoTotal,
+      cmv_percentual: Number(cmvPercentual.toFixed(2)),
+      margem_valor: Number(margemValor.toFixed(2)),
+      status_diagnostico: dados.statusDiagnostico || 'otimo',
       responsavel: dados.responsavel,
+      observacoes: dados.observacoes || null,
     };
     const response = await fetch(`${API_URL}/cmv/fechamento`, {
       method: 'POST',
