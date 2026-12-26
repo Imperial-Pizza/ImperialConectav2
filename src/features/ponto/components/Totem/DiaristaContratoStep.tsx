@@ -25,6 +25,8 @@ interface DiaristaContratoStepProps {
   serverTime: string | null;
   tipoEscolhido: TipoBatida;
   busy: boolean;
+  /** Se false, pula o contrato e exige apenas a foto de entrada. */
+  exigeContrato?: boolean;
   onCancel: () => void;
   onConfirmarBatida: () => Promise<void>;
 }
@@ -34,12 +36,13 @@ export function DiaristaContratoStep({
   serverTime,
   tipoEscolhido,
   busy,
+  exigeContrato = true,
   onCancel,
   onConfirmarBatida,
 }: DiaristaContratoStepProps) {
-  const [contratoAceito, setContratoAceito] = useState(false);
+  const [contratoAceito, setContratoAceito] = useState(!exigeContrato);
   const [mostrarContratoExpandido, setMostrarContratoExpandido] =
-    useState(true);
+    useState(exigeContrato);
   const [aceitoEmTexto, setAceitoEmTexto] = useState<string>('');
 
   // Câmera para captura da foto após aceite
@@ -191,6 +194,7 @@ export function DiaristaContratoStep({
   return (
     <div className="space-y-4">
       {/* Cabeçalho / Status do Termo de Diarista */}
+      {exigeContrato && (
       <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5">
           <div
@@ -235,6 +239,7 @@ export function DiaristaContratoStep({
           </button>
         )}
       </div>
+      )}
 
       {/* Documento do Contrato Preenchido com os Dados do Usuário */}
       {mostrarContratoExpandido && (

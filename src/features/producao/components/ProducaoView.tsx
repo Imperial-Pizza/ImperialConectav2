@@ -10,7 +10,6 @@ import { useProducao } from '../hooks/useProducao';
 import type { Comanda, ViewMode } from '../types';
 import { ComandaRowCard } from './ComandaRowCard';
 import { ComandasToolbar } from './ComandasToolbar';
-import { ProducaoKpisGrid } from './ProducaoKpisGrid';
 import {
   AtribuirMontadorModal,
   EncerrarCozinhaModal,
@@ -29,8 +28,6 @@ export default function ProducaoView() {
     isLoading,
     busca,
     setBusca,
-    statusFiltro,
-    setStatusFiltro,
     montadorFiltro,
     setMontadorFiltro,
     registrarComandas,
@@ -141,13 +138,6 @@ export default function ProducaoView() {
             </div>
           )}
         </header>
-
-        {/* 7 KPIs interativos */}
-        <ProducaoKpisGrid
-          metricas={metricas}
-          activeStatusFiltro={statusFiltro}
-          onFilterByStatus={setStatusFiltro}
-        />
 
         {/* Toolbar & Filtros */}
         <ComandasToolbar

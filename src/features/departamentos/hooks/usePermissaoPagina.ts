@@ -177,15 +177,15 @@ export function usePermissaoPagina(paginaSlug?: string) {
   );
 
   /**
-   * Verifica se o usuário pode visualizar pelo menos 1 página interna de um módulo (`dashboard`, `estoque`, `departamentos`).
+   * Verifica se o usuário pode visualizar pelo menos 1 página interna de um módulo (`dashboard`, `estoque`, `departamentos`, `producao`, etc.).
    */
   const canViewModulo = useCallback(
     (moduloSlug: string): boolean => {
       const subpaginas = getSubpaginasByModuloSlug(moduloSlug);
       if (subpaginas.length === 0) return true;
-      return subpaginas.some((p) => Boolean(permissoes[p.slug]?.view));
+      return subpaginas.some((p) => can('view', p.slug));
     },
-    [permissoes]
+    [can]
   );
 
   return {

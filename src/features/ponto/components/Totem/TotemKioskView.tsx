@@ -254,6 +254,10 @@ export default function TotemKioskView() {
     Boolean(identificado) &&
     isIdentificadoDiarista &&
     (identificado?.resumo_dia.batidas.length ?? 0) === 0;
+  // Foto de entrada obrigatória na 1ª batida do dia para TODOS os colaboradores
+  const exigeFotoEntrada =
+    Boolean(identificado) &&
+    (identificado?.resumo_dia.batidas.length ?? 0) === 0;
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-800 font-sans antialiased selection:bg-red-600 selection:text-white flex items-center justify-center select-none">
@@ -560,9 +564,10 @@ export default function TotemKioskView() {
                     </span>
                   </div>
 
-                  {exigeContratoDiarista ? (
+                  {exigeFotoEntrada ? (
                     <DiaristaContratoStep
                       key={identificado.colaborador.id}
+                      exigeContrato={exigeContratoDiarista}
                       colaborador={identificado.colaborador}
                       serverTime={serverTime}
                       tipoEscolhido={tipoEscolhido}
@@ -570,7 +575,9 @@ export default function TotemKioskView() {
                       onCancel={resetFluxo}
                       onConfirmarBatida={() =>
                         handleConfirmarBatida(
-                          'Termo de Diarista aceito + foto no Totem'
+                          exigeContratoDiarista
+                            ? 'Termo de Diarista aceito + foto no Totem'
+                            : 'Foto de entrada no Totem'
                         )
                       }
                     />
