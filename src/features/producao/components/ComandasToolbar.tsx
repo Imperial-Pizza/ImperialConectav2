@@ -13,6 +13,7 @@ interface ComandasToolbarProps {
   onViewModeChange: (mode: ViewMode) => void;
   onAdicionarComanda: () => void;
   turnoEncerrado: boolean;
+  canAdicionar?: boolean;
 }
 
 export function ComandasToolbar({
@@ -25,6 +26,7 @@ export function ComandasToolbar({
   onViewModeChange,
   onAdicionarComanda,
   turnoEncerrado,
+  canAdicionar = true,
 }: ComandasToolbarProps) {
   return (
     <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-4">
@@ -72,15 +74,17 @@ export function ComandasToolbar({
             </button>
           </div>
 
-          <button
-            type="button"
-            disabled={turnoEncerrado}
-            onClick={onAdicionarComanda}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Adicionar comanda</span>
-          </button>
+          {canAdicionar && (
+            <button
+              type="button"
+              disabled={turnoEncerrado}
+              onClick={onAdicionarComanda}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Adicionar comanda</span>
+            </button>
+          )}
         </div>
       </div>
 

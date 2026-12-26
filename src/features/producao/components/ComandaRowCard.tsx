@@ -12,6 +12,9 @@ interface ComandaRowCardProps {
   comanda: Comanda;
   viewMode: ViewMode;
   disabled?: boolean;
+  canAvancar?: boolean;
+  canEditar?: boolean;
+  canRegistrarErro?: boolean;
   onAvancarStatus: (id: string) => void;
   onAtribuirMontador: (comanda: Comanda) => void;
   onEditar: (comanda: Comanda) => void;
@@ -76,6 +79,9 @@ export function ComandaRowCard({
   comanda,
   viewMode,
   disabled,
+  canAvancar = true,
+  canEditar = true,
+  canRegistrarErro = true,
   onAvancarStatus,
   onAtribuirMontador,
   onEditar,
@@ -83,7 +89,9 @@ export function ComandaRowCard({
 }: ComandaRowCardProps) {
   const style = STATUS_STYLE[comanda.status];
   const canAdvance =
-    !disabled && (comanda.status === 'na_cozinha' || comanda.status === 'no_forno');
+    !disabled &&
+    canAvancar &&
+    (comanda.status === 'na_cozinha' || comanda.status === 'no_forno');
 
   const advanceTitle =
     comanda.status === 'na_cozinha'
@@ -158,35 +166,41 @@ export function ComandaRowCard({
       </div>
 
       <div className="flex items-center justify-end gap-2 shrink-0">
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => onAtribuirMontador(comanda)}
-          title="Atribuir ou trocar montador"
-          className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 border border-purple-200/70 hover:bg-purple-100 disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer"
-        >
-          <UserPlus className="w-4 h-4" />
-        </button>
+        {canEditar && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => onAtribuirMontador(comanda)}
+            title="Atribuir ou trocar montador"
+            className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 border border-purple-200/70 hover:bg-purple-100 disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <UserPlus className="w-4 h-4" />
+          </button>
+        )}
 
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => onEditar(comanda)}
-          title="Editar comanda"
-          className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/70 hover:bg-amber-100 disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer"
-        >
-          <Pencil className="w-4 h-4" />
-        </button>
+        {canEditar && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => onEditar(comanda)}
+            title="Editar comanda"
+            className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/70 hover:bg-amber-100 disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <Pencil className="w-4 h-4" />
+          </button>
+        )}
 
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => onRegistrarErro(comanda)}
-          title="Registrar erro ou ocorrência"
-          className="w-10 h-10 rounded-xl bg-red-50 text-red-600 border border-red-200/70 hover:bg-red-100 disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer"
-        >
-          <AlertTriangle className="w-4 h-4" />
-        </button>
+        {canRegistrarErro && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => onRegistrarErro(comanda)}
+            title="Registrar erro ou ocorrência"
+            className="w-10 h-10 rounded-xl bg-red-50 text-red-600 border border-red-200/70 hover:bg-red-100 disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <AlertTriangle className="w-4 h-4" />
+          </button>
+        )}
       </div>
     </article>
   );

@@ -3,11 +3,20 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { BarChart3 } from 'lucide-react';
+import { ArrowLeft, BarChart3, ShieldAlert } from 'lucide-react';
 
+import { usePermissaoPagina } from '@/features/departamentos/hooks/usePermissaoPagina';
 import { RelatoriosToolbar } from './RelatoriosToolbar';
 import { RelatoriosCards } from './RelatoriosCards';
 import type { RelatorioCatalogoItem } from '../types';
+
+const RELATORIO_TO_SLUG: Record<string, string> = {
+  'cmv-apuracao': 'relatorios:cmv',
+  'cmv-historico': 'relatorios:cmv-historico',
+  'estoque-valorizado': 'relatorios:estoque-valorizado',
+  'estoque-movimentacoes': 'relatorios:movimentacoes',
+  'presenca-equipe': 'relatorios:presenca',
+};
 
 const RELATORIOS_INICIAIS: RelatorioCatalogoItem[] = [
   {
@@ -59,19 +68,26 @@ const RELATORIOS_INICIAIS: RelatorioCatalogoItem[] = [
 
 export function RelatoriosPanel() {
   const router = useRouter();
+  const { can, canViewModulo } = usePermissaoPagina();
   const [search, setSearch] = useState('');
+
+  const authorizedItems = useMemo(() => {
+    return RELATORIOS_INICIAIS.filter((item) =>
+      can('view', RELATORIO_TO_SLUG[item.id])
+    );
+  }, [can]);
 
   const filteredItems = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('pt-BR');
-    if (!query) return RELATORIOS_INICIAIS;
+    if (!query) return authorizedItems;
 
-    return RELATORIOS_INICIAIS.filter((item) =>
+    return authorizedItems.filter((item) =>
       [item.titulo, item.codigo, item.categoria, item.descricao, ...item.tags]
         .join(' ')
         .toLocaleLowerCase('pt-BR')
         .includes(query)
     );
-  }, [search]);
+  }, [search, authorizedItems]);
 
   const handleSelectRelatorio = (item: RelatorioCatalogoItem) => {
     const rotas: Record<string, string> = {
@@ -84,6 +100,28 @@ export function RelatoriosPanel() {
     const rota = rotas[item.id];
     if (rota) router.push(rota);
   };
+
+  if (!canViewModulo('relatorios') || authorizedItems.length === 0) {
+    return (
+      <div className="max-w-lg mx-auto my-12 bg-white border border-slate-200 rounded-3xl p-8 text-center shadow-xs space-y-4">
+        <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto border border-red-100">
+          <ShieldAlert className="w-7 h-7" />
+        </div>
+        <h2 className="text-lg font-black text-slate-900">Acesso Restrito</h2>
+        <p className="text-sm text-slate-500">
+          Você não possui permissão para visualizar relatórios gerenciais.
+        </p>
+        <button
+          type="button"
+          onClick={() => router.push('/dashboard')}
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Voltar ao Hub Central
+        </button>
+      </div>
+    );
+  }
 
   return (
     <motion.div

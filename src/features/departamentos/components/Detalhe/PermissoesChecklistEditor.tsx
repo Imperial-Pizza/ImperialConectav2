@@ -2,26 +2,36 @@
 
 import { useState, useEffect } from 'react';
 import {
+  ArrowLeftRight,
   BarChart3,
   Boxes,
   Building2,
   Calendar,
+  CalendarClock,
   Check,
+  CheckCircle2,
+  ChefHat,
   ClipboardCheck,
   Code2,
   Eye,
   EyeOff,
+  FileSpreadsheet,
+  Fingerprint,
+  Flame,
   Gift,
+  History,
   LayoutDashboard,
   LayoutGrid,
   Megaphone,
   Package,
   Pencil,
   Plus,
+  QrCode,
   RotateCcw,
   Scale,
   Sparkles,
   Trash2,
+  TrendingUp,
   Truck,
   Users,
 } from 'lucide-react';
@@ -94,6 +104,36 @@ export function renderModuloOrPaginaIcon(
   className = 'w-4 h-4'
 ) {
   const key = `${icone || ''} ${slug || ''}`.toLowerCase();
+  if (key.includes('chef') || key.includes('producao')) {
+    return <ChefHat className={className} />;
+  }
+  if (key.includes('flame') || key.includes('operacao')) {
+    return <Flame className={className} />;
+  }
+  if (key.includes('fingerprint') || key.includes('registrar') || key.includes('ponto')) {
+    return <Fingerprint className={className} />;
+  }
+  if (key.includes('calendarclock') || key.includes('meu-espelho')) {
+    return <CalendarClock className={className} />;
+  }
+  if (key.includes('filespreadsheet') || key.includes('espelho-equipe')) {
+    return <FileSpreadsheet className={className} />;
+  }
+  if (key.includes('checkcircle') || key.includes('ajustes')) {
+    return <CheckCircle2 className={className} />;
+  }
+  if (key.includes('qrcode') || key.includes('credenciais')) {
+    return <QrCode className={className} />;
+  }
+  if (key.includes('history') || key.includes('cmv-historico')) {
+    return <History className={className} />;
+  }
+  if (key.includes('trendingup') || key.includes('valorizado')) {
+    return <TrendingUp className={className} />;
+  }
+  if (key.includes('arrowleftright') || key.includes('movimentacoes')) {
+    return <ArrowLeftRight className={className} />;
+  }
   if (key.includes('scale') || key.includes('pesado')) {
     return <Scale className={className} />;
   }
@@ -103,7 +143,7 @@ export function renderModuloOrPaginaIcon(
   if (key.includes('clipboard') || key.includes('balanco')) {
     return <ClipboardCheck className={className} />;
   }
-  if (key.includes('barchart') || key.includes('cmv')) {
+  if (key.includes('barchart') || key.includes('cmv') || key.includes('relatorio')) {
     return <BarChart3 className={className} />;
   }
   if (key.includes('megaphone') || key.includes('aviso')) {
@@ -155,6 +195,12 @@ export function PermissoesChecklistEditor({
       modulosDoDepartamento.some((m) => m.slug === 'departamentos')
     ) {
       return 'departamentos';
+    }
+    if (
+      cod === 'COZ-01' &&
+      modulosDoDepartamento.some((m) => m.slug === 'producao')
+    ) {
+      return 'producao';
     }
     return modulosDoDepartamento[0]?.slug ?? 'dashboard';
   });

@@ -24,8 +24,10 @@ export default function DashboardView() {
 
   const visibleModules = modules.filter((mod) => {
     if (!mod.available) return false;
+    if (mod.id === 'cozinha') return canViewModulo('producao');
     if (mod.id === 'estoque') return canViewModulo('estoque');
     if (mod.id === 'departamentos') return canViewModulo('departamentos');
+    if (mod.id === 'relatorios') return canViewModulo('relatorios');
     if (mod.id === 'ponto') return canViewModulo('ponto');
     return true;
   });

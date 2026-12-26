@@ -19,7 +19,7 @@ export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
     icone: 'LayoutDashboard',
     status: 'ativo',
     ordem: 1,
-    departamentosCodigos: ['ADM-01', 'EST-01', 'DEP-01'],
+    departamentosCodigos: ['ADM-01', 'EST-01', 'DEP-01', 'COZ-01'],
     subpaginas: [
       {
         slug: 'dashboard:atalhos',
@@ -93,26 +93,6 @@ export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
           { method: 'DELETE', path: '/api/insumos/{id}', acao: 'delete', servico: 'estoque' },
           { method: 'POST', path: '/api/insumos/importar', acao: 'import', servico: 'estoque' },
           { method: 'POST', path: '/api/insumos/{id}/movimentacao', acao: 'movimentar', servico: 'estoque' },
-        ],
-      },
-      {
-        slug: 'estoque:produtos-pesados',
-        moduloSlug: 'estoque',
-        nome: 'Produtos Pesados',
-        descricao: 'Controle de pesagem, porcionamento, validade e etiquetas de balança',
-        icone: 'Scale',
-        acoesSuportadas: ['view', 'create', 'edit', 'delete'],
-        extrasSuportados: [
-          { code: 'etiqueta', label: 'Imprimir Etiqueta' },
-          { code: 'ajustar_pacotes', label: 'Ajustar Pacotes' },
-        ],
-        endpoints: [
-          { method: 'GET', path: '/api/produtos-pesados', acao: 'view', servico: 'estoque' },
-          { method: 'POST', path: '/api/produtos-pesados', acao: 'create', servico: 'estoque' },
-          { method: 'PUT', path: '/api/produtos-pesados/{id}', acao: 'edit', servico: 'estoque' },
-          { method: 'DELETE', path: '/api/produtos-pesados/{id}', acao: 'delete', servico: 'estoque' },
-          { method: 'PATCH', path: '/api/produtos-pesados/{id}/pacotes', acao: 'ajustar_pacotes', servico: 'estoque' },
-          { method: 'GET', path: '/api/produtos-pesados/{id}/etiqueta', acao: 'etiqueta', servico: 'estoque' },
         ],
       },
       {
@@ -200,7 +180,7 @@ export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
     icone: 'Fingerprint',
     status: 'ativo',
     ordem: 4,
-    departamentosCodigos: ['ADM-01', 'EST-01', 'DEP-01'],
+    departamentosCodigos: ['ADM-01', 'EST-01', 'DEP-01', 'COZ-01'],
     subpaginas: [
       {
         slug: 'ponto:registrar',
@@ -304,6 +284,45 @@ export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
         ],
       },
       {
+        slug: 'relatorios:cmv-historico',
+        moduloSlug: 'relatorios',
+        nome: 'Histórico de Fechamentos de CMV',
+        descricao:
+          'Evolução do CMV% ao longo dos fechamentos oficiais, gráfico de tendência e comparação com a meta',
+        icone: 'History',
+        acoesSuportadas: ['view'],
+        extrasSuportados: [{ code: 'export', label: 'Exportar Relatório' }],
+        endpoints: [
+          { method: 'GET', path: '/api/cmv/historico', acao: 'view', servico: 'estoque' },
+        ],
+      },
+      {
+        slug: 'relatorios:estoque-valorizado',
+        moduloSlug: 'relatorios',
+        nome: 'Posição de Estoque Valorizado',
+        descricao:
+          'Valor total em R$ por insumo e categoria, classificação Curva ABC e alertas de itens críticos ou zerados',
+        icone: 'TrendingUp',
+        acoesSuportadas: ['view'],
+        extrasSuportados: [{ code: 'export', label: 'Exportar Relatório' }],
+        endpoints: [
+          { method: 'GET', path: '/api/insumos', acao: 'view', servico: 'estoque' },
+        ],
+      },
+      {
+        slug: 'relatorios:movimentacoes',
+        moduloSlug: 'relatorios',
+        nome: 'Movimentações de Estoque',
+        descricao:
+          'Histórico de entradas e saídas por período, saldo anterior/novo, motivos e responsável pelo registro',
+        icone: 'ArrowLeftRight',
+        acoesSuportadas: ['view'],
+        extrasSuportados: [{ code: 'export', label: 'Exportar Relatório' }],
+        endpoints: [
+          { method: 'GET', path: '/api/insumos/movimentacoes', acao: 'view', servico: 'estoque' },
+        ],
+      },
+      {
         slug: 'relatorios:presenca',
         moduloSlug: 'relatorios',
         nome: 'Presença da Equipe',
@@ -326,7 +345,7 @@ export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
     icone: 'ChefHat',
     status: 'ativo',
     ordem: 6,
-    departamentosCodigos: ['ADM-01', 'COZ-01', 'DEP-01'],
+    departamentosCodigos: ['ADM-01', 'COZ-01'],
     subpaginas: [
       {
         slug: 'producao:operacao',
@@ -450,7 +469,11 @@ export function buildDefaultPermissoesForRole(
       map[pag.slug] = applyPresetToPagina(pag, 'operar');
     } else {
       // Operador: leitura nas páginas operacionais; CMV e Gestão de Módulos ocultos por padrão
-      if (pag.slug === 'relatorios:cmv' || pag.slug === 'departamentos:modulos') {
+      if (
+        pag.slug === 'relatorios:cmv' ||
+        pag.slug === 'relatorios:cmv-historico' ||
+        pag.slug === 'departamentos:modulos'
+      ) {
         map[pag.slug] = applyPresetToPagina(pag, 'none');
       } else {
         map[pag.slug] = applyPresetToPagina(pag, 'leitura');

@@ -278,9 +278,7 @@ export default function EstoqueView() {
                   if (
                     !can('create', 'estoque:controle') &&
                     !can('edit', 'estoque:controle') &&
-                    !can('movimentar', 'estoque:controle') &&
-                    !can('create', 'estoque:produtos-pesados') &&
-                    !can('edit', 'estoque:produtos-pesados')
+                    !can('movimentar', 'estoque:controle')
                   ) {
                     toast.error('Você não tem permissão para movimentar produtos pesados.');
                     return;
