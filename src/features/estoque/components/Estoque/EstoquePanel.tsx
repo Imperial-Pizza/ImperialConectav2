@@ -5,7 +5,6 @@ import { motion } from 'framer-motion';
 import { Loader2, PackageSearch } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-import { EstoqueStats } from './EstoqueStats';
 import { EstoqueToolbar } from './EstoqueToolbar';
 import { EstoqueTable } from './EstoqueTable';
 import { EstoqueCards } from './EstoqueCards';
@@ -43,7 +42,7 @@ export function EstoquePanel({
   const {
     items,
     filteredItems,
-    metrics,
+    lowStockCount,
     statusFilter,
     setStatusFilter,
     isLoading,
@@ -126,13 +125,11 @@ export function EstoquePanel({
       transition={{ duration: 0.3 }}
       className="space-y-6"
     >
-      {/* Cards de KPIs e Estatísticas do Estoque (Puramente Informativos) */}
-      <EstoqueStats metrics={metrics} />
-
       <EstoqueToolbar
         search={search}
         categoria={categoria}
         statusFilter={statusFilter}
+        lowStockCount={lowStockCount}
         viewMode={viewMode}
         totalCount={items.length}
         filteredCount={filteredItems.length}

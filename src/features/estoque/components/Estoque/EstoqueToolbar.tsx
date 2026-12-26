@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  AlertTriangle,
   ChevronDown,
   Download,
   FileSpreadsheet,
@@ -24,6 +25,7 @@ interface EstoqueToolbarProps {
   search: string;
   categoria: string;
   statusFilter?: InsumoStatusFilter;
+  lowStockCount?: number;
   viewMode: EstoqueViewMode;
   totalCount?: number;
   filteredCount?: number;
@@ -41,6 +43,7 @@ export function EstoqueToolbar({
   search,
   categoria,
   statusFilter = 'todos',
+  lowStockCount = 0,
   viewMode,
   totalCount,
   filteredCount,
@@ -245,21 +248,49 @@ export function EstoqueToolbar({
           />
         </div>
 
-        {/* Direita: Limpar + Modo de Visualização */}
+        {/* Direita: Filtro de Críticos + Limpar + Modo de Visualização */}
         <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
-          {hasActiveFilters && (
+          {onStatusFilterChange && (
             <button
               type="button"
-              onClick={() => {
-                onCategoriaChange(FILTRO_TODAS);
-                onStatusFilterChange?.('todos');
-                onSearchChange('');
-              }}
-              className="h-9 px-2.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-red-600 hover:bg-red-50/80 transition-colors inline-flex items-center gap-1 cursor-pointer"
-              title="Limpar busca e filtros ativos"
+              onClick={() =>
+                onStatusFilterChange(statusFilter === 'critico' ? 'todos' : 'critico')
+              }
+              aria-pressed={statusFilter === 'critico'}
+              title={
+                statusFilter === 'critico'
+                  ? 'Mostrar todos os insumos'
+                  : 'Filtrar apenas insumos em estoque crítico'
+              }
+              className={`h-9 px-3 rounded-lg border text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
+                statusFilter === 'critico'
+                  ? 'bg-red-600 hover:bg-red-700 border-red-600 text-white shadow-sm shadow-red-600/20'
+                  : lowStockCount > 0
+                  ? 'bg-red-50/90 hover:bg-red-100/80 border-red-200/90 text-red-700'
+                  : 'bg-white hover:bg-slate-50 border-slate-200/90 text-slate-600'
+              }`}
             >
-              <X className="w-3.5 h-3.5" />
-              <span>Limpar</span>
+              <AlertTriangle
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  statusFilter === 'critico'
+                    ? 'text-white'
+                    : lowStockCount > 0
+                    ? 'text-red-600'
+                    : 'text-slate-400'
+                }`}
+              />
+              <span>Críticos</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums leading-none ${
+                  statusFilter === 'critico'
+                    ? 'bg-white/20 text-white'
+                    : lowStockCount > 0
+                    ? 'bg-red-100 text-red-700'
+                    : 'bg-slate-100 text-slate-500'
+                }`}
+              >
+                {lowStockCount}
+              </span>
             </button>
           )}
 
