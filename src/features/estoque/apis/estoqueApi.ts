@@ -228,6 +228,7 @@ export const estoqueApi = {
       codigo: String(p.codigo || ''),
       nome: String(p.nome || ''),
       categoria: String(p.categoria || ''),
+      insumoOrigemId: p.insumoOrigemId ?? p.insumo_origem_id ?? null,
       insumoOrigem: String(p.insumoOrigem || p.insumo_origem || ''),
       pesoUnitarioKg: Number(p.pesoUnitarioKg ?? p.peso_unitario_kg ?? 0),
       quantidadePacotes: Number(p.quantidadePacotes ?? p.quantidade_pacotes ?? 0),
@@ -249,6 +250,7 @@ export const estoqueApi = {
       codigo: dados.codigo,
       nome: dados.nome,
       categoria: dados.categoria,
+      insumo_origem_id: dados.insumoOrigemId ?? null,
       insumo_origem: dados.insumoOrigem,
       peso_unitario_kg: dados.pesoUnitarioKg,
       quantidade_pacotes: dados.quantidadePacotes,
@@ -273,6 +275,7 @@ export const estoqueApi = {
       codigo: String(p.codigo),
       nome: String(p.nome),
       categoria: String(p.categoria),
+      insumoOrigemId: p.insumoOrigemId ?? p.insumo_origem_id ?? null,
       insumoOrigem: String(p.insumoOrigem || p.insumo_origem || ''),
       pesoUnitarioKg: Number(p.pesoUnitarioKg ?? p.peso_unitario_kg ?? 0),
       quantidadePacotes: Number(p.quantidadePacotes ?? p.quantidade_pacotes ?? 0),
@@ -318,6 +321,7 @@ export const estoqueApi = {
       codigo: String(p.codigo),
       nome: String(p.nome),
       categoria: String(p.categoria),
+      insumoOrigemId: p.insumoOrigemId ?? p.insumo_origem_id ?? null,
       insumoOrigem: String(p.insumoOrigem || p.insumo_origem || ''),
       pesoUnitarioKg: Number(p.pesoUnitarioKg ?? p.peso_unitario_kg ?? 0),
       quantidadePacotes: Number(p.quantidadePacotes ?? p.quantidade_pacotes ?? 0),
@@ -341,6 +345,54 @@ export const estoqueApi = {
       body: JSON.stringify({ delta }),
     });
     return handle(response, 'Erro ao ajustar pacotes');
+  },
+
+  baixarProdutoPesadoPorInsumo: async (
+    insumoId: number,
+    quantidade: number,
+    motivo?: string
+  ): Promise<{
+    insumoId: number;
+    quantidadeBaixada: number;
+    saldoPesadoAnterior: number;
+    saldoPesadoNovo: number;
+    produtosPesados: ProdutoPesado[];
+  }> => {
+    const response = await fetch(`${API_URL}/insumos/${insumoId}/baixa-pesado`, {
+      method: 'POST',
+      headers: headers(),
+      body: JSON.stringify({ quantidade, motivo }),
+    });
+    const res = await handle<any>(response, 'Erro ao registrar saída de produto pesado');
+    const rawList = Array.isArray(res?.produtos_pesados) ? res.produtos_pesados : [];
+    const produtosPesados: ProdutoPesado[] = rawList.map((p: any) => ({
+      id: Number(p.id),
+      codigo: String(p.codigo || ''),
+      nome: String(p.nome || ''),
+      categoria: String(p.categoria || ''),
+      insumoOrigemId: p.insumoOrigemId ?? p.insumo_origem_id ?? null,
+      insumoOrigem: String(p.insumoOrigem || p.insumo_origem || ''),
+      pesoUnitarioKg: Number(p.pesoUnitarioKg ?? p.peso_unitario_kg ?? 0),
+      quantidadePacotes: Number(p.quantidadePacotes ?? p.quantidade_pacotes ?? 0),
+      pesoTotalKg: Number(p.pesoTotalKg ?? p.peso_total_kg ?? 0),
+      pesoMinimoKg: Number(p.pesoMinimoKg ?? p.peso_minimo_kg ?? 0),
+      custoPorKg: Number(p.custoPorKg ?? p.custo_por_kg ?? 0),
+      dataPesagem: String(p.dataPesagem || p.data_pesagem || ''),
+      dataValidade: String(p.dataValidade || p.data_validade || ''),
+      lote: String(p.lote || ''),
+      temperatura: String(p.temperatura || ''),
+      rendimentoPercentual: Number(p.rendimentoPercentual ?? p.rendimento_percentual ?? 100),
+      responsavel: String(p.responsavel || ''),
+      observacoes: p.observacoes || '',
+    }));
+
+    return {
+      insumoId: Number(res?.insumo_id ?? insumoId),
+      quantidadeBaixada: Number(res?.quantidade_baixada ?? quantidade),
+      saldoPesadoAnterior: Number(res?.saldo_pesado_anterior ?? 0),
+      saldoPesadoNovo: Number(res?.saldo_pesado_novo ?? 0),
+      produtosPesados,
+    };
   },
 
   deletarProdutoPesado: async (id: number): Promise<void> => {
@@ -485,40 +537,7 @@ export const estoqueApi = {
   },
 
   // ==========================================
-  // 4. BALANÇO FÍSICO DE ESTOQUE
-  // ==========================================
-  prepararBalanco: async () => {
-    const response = await fetch(`${API_URL}/balanco/preparar`, { headers: headers() });
-    return handle<any>(response, 'Erro ao preparar lista de balanço físico');
-  },
-
-  finalizarBalanco: async (dados: {
-    responsavel: string;
-    itens: { insumoId: number; qtdFisica: number; motivo?: string }[];
-  }) => {
-    const payload = {
-      responsavel: dados.responsavel,
-      itens: dados.itens.map((i) => ({
-        insumo_id: i.insumoId,
-        qtd_fisica: i.qtdFisica,
-        motivo: i.motivo,
-      })),
-    };
-    const response = await fetch(`${API_URL}/balanco/finalizar`, {
-      method: 'POST',
-      headers: headers(),
-      body: JSON.stringify(payload),
-    });
-    return handle<any>(response, 'Erro ao finalizar e salvar balanço físico no banco');
-  },
-
-  listarHistoricoBalanco: async () => {
-    const response = await fetch(`${API_URL}/balanco/historico`, { headers: headers() });
-    return handle<any[]>(response, 'Erro ao buscar histórico de balanços');
-  },
-
-  // ==========================================
-  // 5. CMV OPERACIONAL
+  // 4. CMV OPERACIONAL
   // ==========================================
   apurarCmv: async (
     periodo: string = 'mensal',

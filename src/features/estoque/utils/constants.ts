@@ -3,6 +3,8 @@ export const CATEGORIAS_INSUMO = [
   'Frios & Laticínios',
   'Molhos',
   'Embutidos',
+  'Carnes',
+  'Recheios',
   'Hortifrúti',
   'Bebidas',
 ] as const;
@@ -19,7 +21,20 @@ export const CATEGORIAS_FORNECEDOR = [
   'Outros',
 ] as const;
 
-export const UNIDADES_INSUMO = ['kg', 'un', 'L', 'g'] as const;
+export const UNIDADES_INSUMO = ['kg', 'un', 'L'] as const;
+
+export const PRECO_LABEL_POR_UNIDADE: Record<string, string> = {
+  kg: 'Preço por Quilo',
+  un: 'Preço por Unidade',
+  L: 'Preço por Litro',
+  g: 'Preço por Grama',
+  ml: 'Preço por Mililitro',
+};
+
+/** Retorna o rótulo descritivo do preço de acordo com a unidade do insumo. */
+export function getPrecoLabelPorUnidade(unidade: string): string {
+  return PRECO_LABEL_POR_UNIDADE[unidade] ?? `Preço por ${unidade}`;
+}
 
 export const FILTRO_TODAS = 'Todas';
 

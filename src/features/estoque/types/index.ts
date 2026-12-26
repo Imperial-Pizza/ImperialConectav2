@@ -1,4 +1,4 @@
-export type EstoqueSubModule = 'estoque' | 'produtos-pesados' | 'fornecedores' | 'balanco';
+export type EstoqueSubModule = 'estoque' | 'fornecedores';
 
 export type EstoqueViewMode = 'table' | 'cards';
 
@@ -111,6 +111,8 @@ export interface ProdutoPesado {
   nome: string;
   /** Categoria do produto pesado */
   categoria: string;
+  /** ID do insumo de origem vinculado no banco */
+  insumoOrigemId?: number | null;
   /** Insumo de origem que foi fracionado/pesado (ex: Muçarela em Peça) */
   insumoOrigem: string;
   /** Peso unitário de cada pacote/porção em kg (ex: 5 para 5kg) */
@@ -140,46 +142,4 @@ export interface ProdutoPesado {
 }
 
 export type NovoProdutoPesado = Omit<ProdutoPesado, 'id' | 'pesoTotalKg'>;
-
-export type StatusDivergencia = 'bateu' | 'falta' | 'sobra' | 'pendente';
-
-export type FiltroBalancoStatus = 'todos' | 'divergentes' | 'bateu' | 'pendentes';
-
-export interface ItemBalanco {
-  insumoId: number;
-  codigo: string;
-  nome: string;
-  categoria: string;
-  unidade: string;
-  custoUnitario: number;
-  qtdSistema: number;
-  qtdFisica: number | null;
-  divergenciaQtd: number;
-  divergenciaValor: number;
-  motivo?: string;
-  status: StatusDivergencia;
-}
-
-export interface HistoricoBalancoItem {
-  codigo: string;
-  nome: string;
-  unidade: string;
-  qtdSistema: number;
-  qtdFisica: number;
-  divergenciaQtd: number;
-  divergenciaValor: number;
-  motivo?: string;
-}
-
-export interface HistoricoBalanco {
-  id: string;
-  dataHora: string;
-  responsavel: string;
-  totalItensContados: number;
-  totalItensDivergentes: number;
-  impactoFinanceiroTotal: number;
-  totalPerdas: number;
-  totalSobras: number;
-  itens: HistoricoBalancoItem[];
-}
 

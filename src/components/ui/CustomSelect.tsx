@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChevronDown } from 'lucide-react';
+import { cn } from '@/lib/utils/cn';
 
 export interface CustomSelectOption {
   value: string;
@@ -95,13 +96,14 @@ export function CustomSelect({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={ariaLabel || selectedOption?.label || placeholder}
-        className={`${
-          fullWidth ? 'w-full' : ''
-        } inline-flex items-center justify-between gap-2.5 px-3.5 py-2.5 border rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs focus:outline-none focus:ring-2 focus:ring-red-600/10 active:scale-[0.99] ${
+        className={cn(
+          fullWidth && 'w-full',
+          'inline-flex items-center justify-between gap-2.5 px-3.5 py-2.5 border rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs focus:outline-none focus:ring-2 focus:ring-slate-900/10 active:scale-[0.99]',
           !isDefaultSelected
             ? activeColorClass
-            : 'bg-slate-50/90 hover:bg-slate-100/80 border-slate-200/90 text-slate-700 hover:text-slate-900'
-        } ${className}`}
+            : 'bg-slate-50/90 hover:bg-slate-100/80 border-slate-200/90 text-slate-700 hover:text-slate-900',
+          className
+        )}
       >
         <span className="truncate max-w-[280px]">
           {selectedOption ? selectedOption.label : placeholder}

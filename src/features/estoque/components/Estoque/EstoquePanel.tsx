@@ -20,11 +20,12 @@ import type { Fornecedor, Insumo } from '../../types';
 interface EstoquePanelProps {
   estoque: UseEstoqueReturn;
   fornecedores?: Fornecedor[];
+  weighedByInsumoId?: Record<number, number>;
   onAddInsumo: () => void;
   onEditInsumo: (insumo: Insumo) => void;
   onDeleteInsumo: (insumo: Insumo) => void;
+  onWeighInsumo?: (insumo: Insumo, mode?: 'pesar' | 'saida') => void;
   onNavigateToFornecedores?: () => void;
-  onNavigateToBalanco?: () => void;
 }
 
 const ITEMS_PER_PAGE = 10;
@@ -32,11 +33,12 @@ const ITEMS_PER_PAGE = 10;
 export function EstoquePanel({
   estoque,
   fornecedores = [],
+  weighedByInsumoId = {},
   onAddInsumo,
   onEditInsumo,
   onDeleteInsumo,
+  onWeighInsumo,
   onNavigateToFornecedores,
-  onNavigateToBalanco,
 }: EstoquePanelProps) {
   const {
     items,
@@ -106,8 +108,13 @@ export function EstoquePanel({
         `Estoque de ${adjustingInsumo.nome} atualizado para ${novoSaldo} ${adjustingInsumo.unidade}!`
       );
       setAdjustingInsumo(null);
-    } catch {
-      toast.error('Não foi possível movimentar o estoque.');
+    } catch (err) {
+      toast.error(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Não foi possível movimentar o estoque.'
+      );
+      throw err;
     }
   };
 
@@ -127,6 +134,8 @@ export function EstoquePanel({
         categoria={categoria}
         statusFilter={statusFilter}
         viewMode={viewMode}
+        totalCount={items.length}
+        filteredCount={filteredItems.length}
         onSearchChange={setSearch}
         onCategoriaChange={setCategoria}
         onStatusFilterChange={setStatusFilter}
@@ -135,7 +144,6 @@ export function EstoquePanel({
         onExportCsv={() => exportarCsv(items)}
         onExportExcel={() => exportarExcel(items)}
         onAddInsumo={onAddInsumo}
-        onNavigateToBalanco={onNavigateToBalanco}
       />
 
       {isLoading ? (
@@ -170,20 +178,24 @@ export function EstoquePanel({
           {viewMode === 'table' ? (
             <EstoqueTable
               items={paginatedItems}
+              weighedByInsumoId={weighedByInsumoId}
               onEdit={onEditInsumo}
               onDelete={onDeleteInsumo}
               onQuickAdjust={(insumo) => setAdjustingInsumo(insumo)}
               onViewSupplier={(insumo) => setViewingSupplierInsumo(insumo)}
               onPrintEtiqueta={(insumo) => setPrintingInsumo(insumo)}
+              onWeighProduct={onWeighInsumo}
             />
           ) : (
             <EstoqueCards
               items={paginatedItems}
+              weighedByInsumoId={weighedByInsumoId}
               onEdit={onEditInsumo}
               onDelete={onDeleteInsumo}
               onQuickAdjust={(insumo) => setAdjustingInsumo(insumo)}
               onViewSupplier={(insumo) => setViewingSupplierInsumo(insumo)}
               onPrintEtiqueta={(insumo) => setPrintingInsumo(insumo)}
+              onWeighProduct={onWeighInsumo}
             />
           )}
 

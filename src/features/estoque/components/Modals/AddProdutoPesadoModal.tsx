@@ -2,137 +2,248 @@
 
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import {
-  Boxes,
-  Calendar,
-  DollarSign,
-  Scale,
-  Sparkles,
-  Thermometer,
-  User,
-  X,
-  Save,
-  Loader2,
-} from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Scale, X, Save, Loader2 } from 'lucide-react';
 import { Portal } from '@/components/ui/Portal';
-import { CustomSelect } from '@/components/ui/CustomSelect';
 import { CATEGORIAS_PRODUTO_PESADO } from '../../utils/constants';
 import { formatCurrency } from '../../utils/format';
-import type { NovoProdutoPesado, ProdutoPesado } from '../../types';
+import type { Insumo, NovoProdutoPesado, ProdutoPesado } from '../../types';
 
 interface AddProdutoPesadoModalProps {
   open: boolean;
   initialData?: ProdutoPesado | null;
+  sourceInsumo?: Insumo | null;
+  pesoPesadoAtual?: number;
+  initialMode?: 'pesar' | 'saida';
   insumosDisponiveis?: string[];
   onClose: () => void;
   onSubmit: (dados: NovoProdutoPesado) => Promise<unknown> | void;
+  onBaixaPesado?: (quantidade: number) => Promise<unknown> | void;
+}
+
+const SUB_UNIDADE_POR_UNIDADE: Record<string, string> = {
+  kg: 'g',
+  KG: 'g',
+  L: 'ml',
+  l: 'ml',
+};
+
+interface AtalhoPeso {
+  label: string;
+  valor: number;
+  inteira: string;
+  sub: string;
+}
+
+function splitQuantidadeComposta(valor: number): { inteira: string; sub: string } {
+  if (!valor || valor <= 0) return { inteira: '', sub: '' };
+  let inteira = Math.floor(valor);
+  let sub = Math.round((valor - inteira) * 1000);
+  if (sub >= 1000) {
+    inteira += 1;
+    sub = 0;
+  }
+  return {
+    inteira: inteira > 0 ? String(inteira) : '',
+    sub: sub > 0 ? String(sub) : '',
+  };
 }
 
 export function AddProdutoPesadoModal({
   open,
   initialData,
-  insumosDisponiveis = [],
+  sourceInsumo,
+  pesoPesadoAtual = 0,
+  initialMode = 'pesar',
   onClose,
   onSubmit,
+  onBaixaPesado,
 }: AddProdutoPesadoModalProps) {
+  const [modo, setModo] = useState<'pesar' | 'saida'>('pesar');
   const [nome, setNome] = useState('');
-  const [codigo, setCodigo] = useState('');
-  const [categoria, setCategoria] = useState<string>(CATEGORIAS_PRODUTO_PESADO[0]);
-  const [insumoOrigem, setInsumoOrigem] = useState('');
-  const [pesoUnitarioKg, setPesoUnitarioKg] = useState('5.0');
-  const [quantidadePacotes, setQuantidadePacotes] = useState('5');
-  const [pesoMinimoKg, setPesoMinimoKg] = useState('15');
-  const [custoPorKg, setCustoPorKg] = useState('32.90');
-  const [lote, setLote] = useState('');
-  const [dataPesagem, setDataPesagem] = useState(
-    new Date().toISOString().slice(0, 10)
-  );
-  const [dataValidade, setDataValidade] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 7);
-    return d.toISOString().slice(0, 10);
-  });
-  const [rendimentoPercentual, setRendimentoPercentual] = useState('98');
-  const [temperatura, setTemperatura] = useState('1°C a 4°C (Câmara Fria)');
-  const [responsavel, setResponsavel] = useState('Equipe da Cozinha');
-  const [observacoes, setObservacoes] = useState('');
+  const [qtdSimples, setQtdSimples] = useState('');
+  const [qtdComposta, setQtdComposta] = useState({ inteira: '', sub: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const unidade = sourceInsumo?.unidade || 'kg';
+  const subUnidade = SUB_UNIDADE_POR_UNIDADE[unidade];
+  const pesoDisponivelPesado = Number(pesoPesadoAtual.toFixed(3));
+  const permiteSaida = Boolean(!initialData && sourceInsumo && onBaixaPesado);
+
   useEffect(() => {
+    if (!open) return;
+
+    const modoInicial = permiteSaida ? initialMode : 'pesar';
+    setModo(modoInicial);
+
     if (initialData) {
       setNome(initialData.nome);
-      setCodigo(initialData.codigo);
-      setCategoria(initialData.categoria);
-      setInsumoOrigem(initialData.insumoOrigem);
-      setPesoUnitarioKg(String(initialData.pesoUnitarioKg));
-      setQuantidadePacotes(String(initialData.quantidadePacotes));
-      setPesoMinimoKg(String(initialData.pesoMinimoKg));
-      setCustoPorKg(String(initialData.custoPorKg));
-      setLote(initialData.lote);
-      setDataPesagem(initialData.dataPesagem);
-      setDataValidade(initialData.dataValidade);
-      setRendimentoPercentual(String(initialData.rendimentoPercentual || 98));
-      setTemperatura(initialData.temperatura || '1°C a 4°C (Câmara Fria)');
-      setResponsavel(initialData.responsavel);
-      setObservacoes(initialData.observacoes || '');
+      const total = initialData.pesoTotalKg || initialData.pesoUnitarioKg * initialData.quantidadePacotes;
+      setQtdSimples(String(total));
+      setQtdComposta(splitQuantidadeComposta(total));
+    } else if (sourceInsumo) {
+      setNome(`${sourceInsumo.nome} (Pesado / Porcionado)`);
+      setQtdSimples('');
+      setQtdComposta({ inteira: '', sub: '' });
     } else {
-      const randomSuffix = Math.floor(100 + Math.random() * 900);
       setNome('');
-      setCodigo(`PES-${randomSuffix}`);
-      setCategoria(CATEGORIAS_PRODUTO_PESADO[0]);
-      setInsumoOrigem(insumosDisponiveis[0] || '');
-      setPesoUnitarioKg('5.0');
-      setQuantidadePacotes('6');
-      setPesoMinimoKg('15');
-      setCustoPorKg('32.90');
-      setLote(`LT-${randomSuffix}`);
-      setDataPesagem(new Date().toISOString().slice(0, 10));
-      const d = new Date();
-      d.setDate(d.getDate() + 7);
-      setDataValidade(d.toISOString().slice(0, 10));
-      setRendimentoPercentual('98');
-      setTemperatura('1°C a 4°C (Câmara Fria)');
-      setResponsavel('Equipe de Cozinha (Manhã)');
-      setObservacoes('');
+      setQtdSimples('');
+      setQtdComposta({ inteira: '', sub: '' });
     }
-  }, [initialData, open, insumosDisponiveis]);
+  }, [initialData, sourceInsumo, open, initialMode, permiteSaida]);
 
   if (!open) return null;
 
-  const numPesoUnit = parseFloat(pesoUnitarioKg) || 0;
-  const numPacotes = parseInt(quantidadePacotes, 10) || 0;
-  const numCusto = parseFloat(custoPorKg) || 0;
-  const pesoTotalCalculado = Number((numPesoUnit * numPacotes).toFixed(2));
-  const valorTotalCalculado = Number((pesoTotalCalculado * numCusto).toFixed(2));
+  const handleTrocarModo = (novoModo: 'pesar' | 'saida') => {
+    if (novoModo === modo) return;
+    setModo(novoModo);
+    setQtdSimples('');
+    setQtdComposta({ inteira: '', sub: '' });
+  };
+
+  const updateQtdComposta = (parte: 'inteira' | 'sub', valor: string) => {
+    if (valor !== '' && Number(valor) < 0) return;
+    setQtdComposta((prev) => ({ ...prev, [parte]: valor }));
+  };
+
+  const totalPesado = subUnidade
+    ? Number(
+        (
+          Math.max(0, parseFloat(qtdComposta.inteira) || 0) +
+          Math.max(0, parseFloat(qtdComposta.sub) || 0) / 1000
+        ).toFixed(3)
+      )
+    : Number((Math.max(0, parseFloat(qtdSimples) || 0)).toFixed(3));
+
+  const custoUnitario = sourceInsumo?.custoUnitario ?? initialData?.custoPorKg ?? 0;
+  const valorTotalCalculado = Number((totalPesado * custoUnitario).toFixed(2));
+
+  // Validações para Pesar / Separar (+)
+  const qtdEstoqueBruto = Number((sourceInsumo?.qtd ?? 0).toFixed(3));
+  const excedeEstoqueOrigem = Boolean(
+    modo === 'pesar' && sourceInsumo && totalPesado > qtdEstoqueBruto
+  );
+  const saldoRestanteOrigem = sourceInsumo
+    ? Math.max(0, Number((qtdEstoqueBruto - totalPesado).toFixed(3)))
+    : null;
+
+  // Validações para Saída / Baixa (-)
+  const semSaldoPesado = modo === 'saida' && pesoDisponivelPesado <= 0;
+  const excedeSaldoPesado = modo === 'saida' && totalPesado > pesoDisponivelPesado;
+  const saldoRestantePesado = Math.max(
+    0,
+    Number((pesoDisponivelPesado - totalPesado).toFixed(3))
+  );
+
+  const excedeLimiteBanco = totalPesado > 9999999.999;
+
+  const atalhos: AtalhoPeso[] = subUnidade
+    ? modo === 'pesar'
+      ? [
+          { label: `500 ${subUnidade}`, valor: 0.5, inteira: '', sub: '500' },
+          { label: `1 ${unidade}`, valor: 1, inteira: '1', sub: '' },
+          { label: `2 ${unidade}`, valor: 2, inteira: '2', sub: '' },
+          { label: `5 ${unidade}`, valor: 5, inteira: '5', sub: '' },
+          { label: `10 ${unidade}`, valor: 10, inteira: '10', sub: '' },
+        ]
+      : [
+          { label: `100 ${subUnidade}`, valor: 0.1, inteira: '', sub: '100' },
+          { label: `250 ${subUnidade}`, valor: 0.25, inteira: '', sub: '250' },
+          { label: `500 ${subUnidade}`, valor: 0.5, inteira: '', sub: '500' },
+          { label: `1 ${unidade}`, valor: 1, inteira: '1', sub: '' },
+          { label: `5 ${unidade}`, valor: 5, inteira: '5', sub: '' },
+        ]
+    : [1, 2, 5, 10].map((val) => ({
+        label: `${val} ${unidade}`,
+        valor: val,
+        inteira: String(val),
+        sub: '',
+      }));
+
+  const aplicarAtalho = (atalho: AtalhoPeso) => {
+    if (subUnidade) {
+      setQtdComposta({ inteira: atalho.inteira, sub: atalho.sub });
+    } else {
+      setQtdSimples(String(atalho.valor));
+    }
+  };
+
+  const aplicarTudo = () => {
+    if (modo === 'saida' && pesoDisponivelPesado > 0) {
+      if (subUnidade) {
+        setQtdComposta(splitQuantidadeComposta(pesoDisponivelPesado));
+      } else {
+        setQtdSimples(String(pesoDisponivelPesado));
+      }
+    }
+  };
+
+  const formatResumoSaida = () => {
+    if (totalPesado <= 0) return `0 ${unidade}`;
+    if (subUnidade && totalPesado < 1) {
+      return `-${totalPesado} ${unidade} (${Math.round(totalPesado * 1000)} ${subUnidade})`;
+    }
+    return `-${totalPesado} ${unidade}`;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nome.trim()) return;
+    if (totalPesado <= 0 || excedeLimiteBanco) return;
+
+    if (modo === 'saida') {
+      if (!onBaixaPesado || semSaldoPesado || excedeSaldoPesado) return;
+      setIsSubmitting(true);
+      try {
+        await onBaixaPesado(totalPesado);
+        onClose();
+      } catch {
+        // Erro exibido no componente pai; mantém modal aberto para correção
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
+    if (!nome.trim() || excedeEstoqueOrigem) return;
+
+    const randomSuffix = Math.floor(100 + Math.random() * 900);
+    const hoje = new Date().toISOString().slice(0, 10);
+    const validade = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
 
     setIsSubmitting(true);
     try {
       await onSubmit({
-        codigo: codigo.trim() || `PES-${Date.now().toString().slice(-3)}`,
+        codigo: initialData?.codigo || `PES-${Date.now().toString().slice(-4)}-${randomSuffix}`,
         nome: nome.trim(),
-        categoria,
-        insumoOrigem: insumoOrigem.trim(),
-        pesoUnitarioKg: numPesoUnit,
-        quantidadePacotes: numPacotes,
-        pesoMinimoKg: parseFloat(pesoMinimoKg) || 0,
-        custoPorKg: numCusto,
-        dataPesagem,
-        dataValidade,
-        lote: lote.trim() || `LT-${Date.now().toString().slice(-4)}`,
-        temperatura: temperatura.trim(),
-        rendimentoPercentual: parseFloat(rendimentoPercentual) || 100,
-        responsavel: responsavel.trim(),
-        observacoes: observacoes.trim(),
+        categoria: initialData?.categoria || CATEGORIAS_PRODUTO_PESADO[0],
+        insumoOrigemId: sourceInsumo?.id ?? initialData?.insumoOrigemId ?? null,
+        insumoOrigem: sourceInsumo
+          ? `${sourceInsumo.nome} (${sourceInsumo.codigo})`
+          : initialData?.insumoOrigem || '',
+        pesoUnitarioKg: totalPesado,
+        quantidadePacotes: 1,
+        pesoMinimoKg: initialData?.pesoMinimoKg ?? 0,
+        custoPorKg: custoUnitario,
+        dataPesagem: initialData?.dataPesagem || hoje,
+        dataValidade: initialData?.dataValidade || validade,
+        lote: initialData?.lote || `LT-${randomSuffix}`,
+        temperatura: initialData?.temperatura || '',
+        rendimentoPercentual: initialData?.rendimentoPercentual ?? 100,
+        responsavel: initialData?.responsavel || 'Operador',
+        observacoes: initialData?.observacoes || '',
       });
       onClose();
+    } catch {
+      // Erro exibido no componente pai
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const isSubmitDisabled =
+    isSubmitting ||
+    totalPesado <= 0 ||
+    excedeLimiteBanco ||
+    (modo === 'pesar' ? !nome.trim() || excedeEstoqueOrigem : semSaldoPesado || excedeSaldoPesado);
 
   return (
     <Portal>
@@ -141,7 +252,7 @@ export function AddProdutoPesadoModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[60] flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[60] flex items-center justify-center p-4"
           onClick={onClose}
         >
           <motion.div
@@ -151,22 +262,30 @@ export function AddProdutoPesadoModal({
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.95, opacity: 0 }}
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-slate-200 my-auto flex flex-col max-h-[90vh] overflow-hidden"
+            className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden"
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 p-6 sm:p-7 pb-4 shrink-0">
+            <div className="flex items-center justify-between border-b border-slate-100 p-6 pb-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center shadow-xs">
+                <div
+                  className={`w-10 h-10 rounded-2xl border flex items-center justify-center shadow-xs transition-colors ${
+                    modo === 'saida'
+                      ? 'bg-amber-50 text-amber-700 border-amber-200'
+                      : 'bg-teal-50 text-teal-700 border-teal-200'
+                  }`}
+                >
                   <Scale className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-black text-slate-900">
-                    {initialData ? 'Editar Produto Pesado' : 'Registrar Nova Pesagem / Fracionamento'}
+                  <h3 className="text-base font-black text-slate-900">
+                    {modo === 'saida'
+                      ? 'Saída / Baixa de Produto Pesado'
+                      : 'Pesar / Porcionar Insumo'}
                   </h3>
                   <p className="text-xs text-slate-500 font-medium">
-                    {initialData
-                      ? 'Atualize os parâmetros e dados do lote pesado'
-                      : 'Cadastre lotes de produtos pesados (ex: pacotes de 5kg de muçarela triturada)'}
+                    {modo === 'saida'
+                      ? 'Registre o consumo do insumo que já estava pesado/porcionado'
+                      : 'Informe quanto já está pesado, triturado ou moído'}
                   </p>
                 </div>
               </div>
@@ -175,274 +294,257 @@ export function AddProdutoPesadoModal({
                 type="button"
                 onClick={onClose}
                 className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-all cursor-pointer"
+                aria-label="Fechar"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Formulário com Scroll Interno para telas de qualquer tamanho */}
-            <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-              <div className="flex-1 overflow-y-auto p-6 sm:p-7 pt-4 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {/* Código */}
+            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              {/* Alternador: Pesar / Separar (+) vs Saída / Baixa (-) */}
+              {permiteSaida && (
+                <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1.5 rounded-2xl">
+                  <button
+                    type="button"
+                    onClick={() => handleTrocarModo('pesar')}
+                    className={`py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                      modo === 'pesar'
+                        ? 'bg-teal-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <ArrowUpRight className="w-4 h-4" />
+                    <span>Pesar / Separar (+)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleTrocarModo('saida')}
+                    className={`py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                      modo === 'saida'
+                        ? 'bg-amber-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <ArrowDownRight className="w-4 h-4" />
+                    <span>Saída / Baixa (-)</span>
+                    {pesoDisponivelPesado > 0 && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono ${
+                          modo === 'saida'
+                            ? 'bg-white/20 text-white'
+                            : 'bg-teal-100 text-teal-800'
+                        }`}
+                      >
+                        {pesoDisponivelPesado} {unidade}
+                      </span>
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {/* Banner informativo de saldo conforme o modo */}
+              {sourceInsumo && modo === 'pesar' && (
+                <div
+                  className={`p-3 rounded-2xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                    excedeEstoqueOrigem || excedeLimiteBanco
+                      ? 'bg-red-50 border-red-200 text-red-700'
+                      : 'bg-teal-50/70 border-teal-200 text-teal-900'
+                  }`}
+                >
+                  <div>
+                    <strong>Disponível ({sourceInsumo.nome}):</strong>{' '}
+                    <span className="font-mono font-bold">
+                      {qtdEstoqueBruto} {unidade}
+                    </span>
+                  </div>
+                  <div className="font-mono text-[11px]">
+                    {excedeEstoqueOrigem
+                      ? 'Quantidade maior que o estoque disponível!'
+                      : excedeLimiteBanco
+                      ? 'Valor máximo: 9.999.999,999'
+                      : `Restará no estoque: ${saldoRestanteOrigem} ${unidade}`}
+                  </div>
+                </div>
+              )}
+
+              {sourceInsumo && modo === 'saida' && (
+                <div
+                  className={`p-3 rounded-2xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                    semSaldoPesado || excedeSaldoPesado || excedeLimiteBanco
+                      ? 'bg-red-50 border-red-200 text-red-700'
+                      : 'bg-amber-50/80 border-amber-200 text-amber-900'
+                  }`}
+                >
+                  <div>
+                    <strong>Pesado disponível ({sourceInsumo.nome}):</strong>{' '}
+                    <span className="font-mono font-bold">
+                      {pesoDisponivelPesado} {unidade}
+                    </span>
+                  </div>
+                  <div className="font-mono text-[11px]">
+                    {semSaldoPesado
+                      ? 'Nenhum saldo pesado para dar baixa'
+                      : excedeSaldoPesado
+                      ? 'Maior que o saldo pesado disponível!'
+                      : `Restará pesado: ${saldoRestantePesado} ${unidade}`}
+                  </div>
+                </div>
+              )}
+
+              {/* Campo Descrição (somente ao pesar/separar novo lote) */}
+              {modo === 'pesar' && (
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Código do Lote
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={codigo}
-                    onChange={(e) => setCodigo(e.target.value)}
-                    placeholder="PES-009"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                  />
-                </div>
-
-                {/* Nome do Produto */}
-                <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Nome do Produto Pesado
+                    Descrição (Triturado, Moído, Porcionado...)
                   </label>
                   <input
                     type="text"
                     required
                     value={nome}
                     onChange={(e) => setNome(e.target.value)}
-                    placeholder="Ex: Muçarela Triturada / Ralada (Saco 5kg)"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                    placeholder="Ex: Frango Triturado"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
                   />
                 </div>
-              </div>
+              )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Categoria */}
+              {/* Campos de Quantidade (Composto kg+g / L+ml ou simples) */}
+              {subUnidade ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      {modo === 'saida'
+                        ? `Saída em (${unidade})`
+                        : `Quantidade (${unidade})`}
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        min="0"
+                        max={9999999}
+                        step="1"
+                        required={qtdComposta.sub.trim() === ''}
+                        value={qtdComposta.inteira}
+                        onChange={(e) => updateQtdComposta('inteira', e.target.value)}
+                        placeholder="0"
+                        autoFocus
+                        className="w-full px-3.5 py-2.5 pr-9 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400 pointer-events-none">
+                        {unidade}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      {subUnidade === 'g' ? 'Gramas (g)' : 'Mililitros (ml)'}
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        min="0"
+                        max={999999}
+                        step="1"
+                        value={qtdComposta.sub}
+                        onChange={(e) => updateQtdComposta('sub', e.target.value)}
+                        placeholder="0"
+                        className="w-full px-3.5 py-2.5 pr-9 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400 pointer-events-none">
+                        {subUnidade}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Categoria
+                    {modo === 'saida'
+                      ? `Quantidade a dar baixa (${unidade})`
+                      : `Quantidade Pesada / Porcionada (${unidade})`}
                   </label>
-                  <CustomSelect
-                    value={categoria}
-                    onChange={(val) => setCategoria(val)}
-                    options={CATEGORIAS_PRODUTO_PESADO.map((cat) => ({ value: cat, label: cat }))}
-                    fullWidth
-                    className="w-full bg-slate-50 border-slate-200 text-slate-900 text-xs py-2"
-                    activeColorClass="bg-slate-50 border-slate-200 text-slate-900"
-                  />
+                  <div className="relative">
+                    <input
+                      type="number"
+                      min="0.001"
+                      max={9999999.999}
+                      step="0.001"
+                      required
+                      value={qtdSimples}
+                      onChange={(e) => setQtdSimples(e.target.value)}
+                      placeholder="0"
+                      autoFocus
+                      className="w-full px-3.5 py-2.5 pr-12 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                    />
+                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400 pointer-events-none">
+                      {unidade}
+                    </span>
+                  </div>
                 </div>
+              )}
 
-                {/* Insumo de Origem */}
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Insumo de Origem Fracionado
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={insumoOrigem}
-                    onChange={(e) => setInsumoOrigem(e.target.value)}
-                    placeholder="Ex: Muçarela em Peça (INS-002)"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                  />
-                </div>
+              {/* Atalhos rápidos */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-bold text-slate-400 uppercase mr-0.5">
+                  Atalhos:
+                </span>
+                {atalhos.map((atalho) => (
+                  <button
+                    key={atalho.label}
+                    type="button"
+                    onClick={() => aplicarAtalho(atalho)}
+                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
+                  >
+                    {modo === 'pesar' ? `+${atalho.label}` : `-${atalho.label}`}
+                  </button>
+                ))}
+                {modo === 'saida' && pesoDisponivelPesado > 0 && (
+                  <button
+                    type="button"
+                    onClick={aplicarTudo}
+                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-800 transition-colors cursor-pointer"
+                  >
+                    Tudo ({pesoDisponivelPesado} {unidade})
+                  </button>
+                )}
               </div>
 
-              {/* Bloco de Balança & Fracionamento */}
-              <div className="p-4 bg-emerald-50/50 border border-emerald-100 rounded-2xl space-y-3">
-                <div className="flex items-center gap-2 text-emerald-800 font-bold text-xs">
-                  <Scale className="w-4 h-4 text-emerald-600" />
-                  <span>Configuração de Pesagem & Porções</span>
+              {/* Resumo conforme o modo */}
+              {modo === 'pesar' ? (
+                <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl px-4 py-3 flex items-center justify-between text-xs">
+                  <span className="text-slate-600 font-medium">Total separado:</span>
+                  <strong className="text-emerald-700 font-mono">
+                    {totalPesado} {unidade} ({formatCurrency(valorTotalCalculado)})
+                  </strong>
                 </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[10px] font-bold text-emerald-900 uppercase tracking-wider mb-1">
-                      Peso por Pacote (kg)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min="0.1"
-                      required
-                      value={pesoUnitarioKg}
-                      onChange={(e) => setPesoUnitarioKg(e.target.value)}
-                      placeholder="5.0"
-                      className="w-full px-3 py-2 bg-white border border-emerald-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-bold text-emerald-900 uppercase tracking-wider mb-1">
-                      Qtd de Pacotes
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      required
-                      value={quantidadePacotes}
-                      onChange={(e) => setQuantidadePacotes(e.target.value)}
-                      placeholder="6"
-                      className="w-full px-3 py-2 bg-white border border-emerald-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-bold text-emerald-900 uppercase tracking-wider mb-1">
-                      Estoque Mínimo (kg)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.5"
-                      min="0"
-                      required
-                      value={pesoMinimoKg}
-                      onChange={(e) => setPesoMinimoKg(e.target.value)}
-                      placeholder="15"
-                      className="w-full px-3 py-2 bg-white border border-emerald-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                    />
-                  </div>
-                </div>
-
-                {/* Box de Pré-visualização de Peso Total */}
-                <div className="bg-white p-3 rounded-xl border border-emerald-200/80 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2">
-                    <Boxes className="w-4 h-4 text-emerald-600" />
-                    <span className="text-slate-600">Total em Estoque calculado:</span>
-                    <strong className="text-emerald-700 font-mono text-sm">
-                      {pesoTotalCalculado} kg
-                    </strong>
-                    <span className="text-[11px] text-slate-400">
-                      ({numPacotes} pacotes de {numPesoUnit}kg)
+              ) : (
+                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 space-y-2 text-xs">
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-500 font-medium">Saldo Pesado Atual:</span>
+                    <span className="font-bold font-mono text-slate-800">
+                      {pesoDisponivelPesado} {unidade}
                     </span>
                   </div>
 
-                  <div className="font-mono text-slate-700 font-bold">
-                    Custo Total: {formatCurrency(valorTotalCalculado)}
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-500 font-medium">Saída / Baixa:</span>
+                    <span className="font-black font-mono text-amber-600">
+                      {formatResumoSaida()} ({formatCurrency(valorTotalCalculado)})
+                    </span>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-200 flex justify-between items-center text-sm">
+                    <span className="font-bold text-slate-900">Novo Saldo Pesado:</span>
+                    <span className="font-black font-mono text-base text-slate-900">
+                      {saldoRestantePesado} {unidade}
+                    </span>
                   </div>
                 </div>
-              </div>
+              )}
 
-              {/* Custos e Lote Sanitário */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Custo por Kg (R$)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    required
-                    value={custoPorKg}
-                    onChange={(e) => setCustoPorKg(e.target.value)}
-                    placeholder="32.90"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Código do Lote
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={lote}
-                    onChange={(e) => setLote(e.target.value)}
-                    placeholder="LT-MUC-2610A"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Aproveitamento / Rend. (%)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="1"
-                    max="100"
-                    value={rendimentoPercentual}
-                    onChange={(e) => setRendimentoPercentual(e.target.value)}
-                    placeholder="98"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Data da Pesagem
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={dataPesagem}
-                    onChange={(e) => setDataPesagem(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Data de Validade (Etiqueta)
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={dataValidade}
-                    onChange={(e) => setDataValidade(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Temperatura Recomendada
-                  </label>
-                  <input
-                    type="text"
-                    value={temperatura}
-                    onChange={(e) => setTemperatura(e.target.value)}
-                    placeholder="Ex: 1°C a 4°C (Câmara Fria)"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Responsável / Operador
-                  </label>
-                  <input
-                    type="text"
-                    value={responsavel}
-                    onChange={(e) => setResponsavel(e.target.value)}
-                    placeholder="Ex: Matheus Cozinha"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Observações e Lâmina de Corte
-                </label>
-                <textarea
-                  rows={2}
-                  value={observacoes}
-                  onChange={(e) => setObservacoes(e.target.value)}
-                  placeholder="Ex: Triturado em lâmina 4mm, selado a vácuo para uso na praça de montagem."
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none resize-none"
-                />
-              </div>
-            </div>
-
-              {/* Botões de Ação Fixos no Rodapé */}
-              <div className="flex items-center justify-end gap-3 p-4 sm:p-6 bg-slate-50/80 border-t border-slate-100 shrink-0">
+              <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={onClose}
@@ -454,8 +556,12 @@ export function AddProdutoPesadoModal({
 
                 <button
                   type="submit"
-                  disabled={isSubmitting}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer disabled:opacity-50 flex items-center gap-2"
+                  disabled={isSubmitDisabled}
+                  className={`px-5 py-2.5 rounded-xl text-white font-bold text-xs shadow-md active:scale-95 transition-all cursor-pointer disabled:opacity-50 flex items-center gap-2 ${
+                    modo === 'saida'
+                      ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
+                      : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
+                  }`}
                 >
                   {isSubmitting ? (
                     <>
@@ -465,7 +571,9 @@ export function AddProdutoPesadoModal({
                   ) : (
                     <>
                       <Save className="w-4 h-4" />
-                      <span>{initialData ? 'Salvar Alterações' : 'Confirmar Pesagem'}</span>
+                      <span>
+                        {modo === 'saida' ? 'Confirmar Saída' : 'Confirmar Pesagem'}
+                      </span>
                     </>
                   )}
                 </button>

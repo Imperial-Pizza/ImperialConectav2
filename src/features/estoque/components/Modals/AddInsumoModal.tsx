@@ -6,7 +6,7 @@ import { X, Package, Hash, Building2, Tag, Layers, DollarSign, AlertCircle, File
 import { Portal } from '@/components/ui/Portal';
 import { CustomSelect } from '@/components/ui/CustomSelect';
 
-import { CATEGORIAS_INSUMO, UNIDADES_INSUMO } from '../../utils/constants';
+import { CATEGORIAS_INSUMO, UNIDADES_INSUMO, getPrecoLabelPorUnidade } from '../../utils/constants';
 import type { Insumo, NovoInsumo } from '../../types';
 
 interface InsumoModalProps {
@@ -20,12 +20,27 @@ interface InsumoModalProps {
 const inputClass =
   'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/10 bg-slate-50/70 hover:bg-slate-50 focus:bg-white text-slate-800 font-medium transition-all';
 
-const PRECO_LABEL_POR_UNIDADE: Record<string, string> = {
-  kg: 'Preço por Quilo (kg)',
-  un: 'Preço por Unidade (un)',
-  L: 'Preço por Litro (L)',
-  g: 'Preço por Grama (g)',
+const SUB_UNIDADE_POR_UNIDADE: Record<string, string> = {
+  kg: 'g',
+  L: 'ml',
 };
+
+function splitQuantidadeComposta(valorStr: string): { inteira: string; sub: string } {
+  const num = parseFloat(valorStr);
+  if (isNaN(num) || num <= 0) {
+    return { inteira: valorStr === '0' ? '0' : '', sub: '' };
+  }
+  let inteiro = Math.floor(num);
+  let sub = Math.round((num - inteiro) * 1000);
+  if (sub >= 1000) {
+    inteiro += 1;
+    sub = 0;
+  }
+  return {
+    inteira: String(inteiro),
+    sub: sub > 0 ? String(sub) : '',
+  };
+}
 
 export function AddInsumoModal({
   open,
@@ -48,6 +63,7 @@ export function AddInsumoModal({
     observacoes: '',
   });
   const [isSaving, setIsSaving] = useState(false);
+  const [qtdComposta, setQtdComposta] = useState({ inteira: '', sub: '' });
   const [showFornecedoresList, setShowFornecedoresList] = useState(false);
   const fornecedoresRef = useRef<HTMLDivElement>(null);
 
@@ -74,17 +90,19 @@ export function AddInsumoModal({
 
   useEffect(() => {
     if (initialData) {
+      const qtdStr = String(initialData.qtd ?? '');
       setForm({
         codigo: initialData.codigo || '',
         nome: initialData.nome || '',
         categoria: initialData.categoria || CATEGORIAS_INSUMO[0],
         unidade: initialData.unidade || UNIDADES_INSUMO[0],
-        qtd: String(initialData.qtd ?? ''),
+        qtd: qtdStr,
         custo: String(initialData.custoUnitario ?? ''),
         min: String(initialData.min ?? ''),
         fornecedor: initialData.fornecedor || '',
         observacoes: initialData.observacoes || '',
       });
+      setQtdComposta(splitQuantidadeComposta(qtdStr));
     } else {
       setForm({
         codigo: `INS-${Math.floor(100 + Math.random() * 900)}`,
@@ -97,11 +115,28 @@ export function AddInsumoModal({
         fornecedor: '',
         observacoes: '',
       });
+      setQtdComposta({ inteira: '', sub: '' });
     }
   }, [initialData, open]);
 
-  const update = (campo: string, valor: string) =>
+  const update = (campo: string, valor: string) => {
     setForm((prev) => ({ ...prev, [campo]: valor }));
+    if (campo === 'unidade' && SUB_UNIDADE_POR_UNIDADE[valor]) {
+      setQtdComposta(splitQuantidadeComposta(form.qtd));
+    }
+  };
+
+  const updateQtdComposta = (parte: 'inteira' | 'sub', valor: string) => {
+    setQtdComposta((prev) => {
+      const next = { ...prev, [parte]: valor };
+      const inteiraNum = parseFloat(next.inteira) || 0;
+      const subNum = parseFloat(next.sub) || 0;
+      const hasAny = next.inteira.trim() !== '' || next.sub.trim() !== '';
+      const total = hasAny ? String(Number((inteiraNum + subNum / 1000).toFixed(3))) : '';
+      setForm((f) => ({ ...f, qtd: total }));
+      return next;
+    });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -248,28 +283,76 @@ export function AddInsumoModal({
                   <label htmlFor="insumo-qtd" className="block text-xs font-bold text-slate-700 mb-1">
                     Qtd. Atual
                   </label>
-                  <input
-                    id="insumo-qtd"
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={form.qtd}
-                    onChange={(e) => update('qtd', e.target.value)}
-                    placeholder="0.00"
-                    className={`${inputClass} font-mono`}
-                    required
-                  />
+                  {SUB_UNIDADE_POR_UNIDADE[form.unidade] ? (
+                    <div className="space-y-1">
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <div className="relative">
+                          <input
+                            id="insumo-qtd"
+                            type="number"
+                            min={0}
+                            max={9999999}
+                            step="1"
+                            value={qtdComposta.inteira}
+                            onChange={(e) => updateQtdComposta('inteira', e.target.value)}
+                            placeholder="0"
+                            className={`${inputClass} font-mono pr-8`}
+                            required={qtdComposta.sub.trim() === ''}
+                          />
+                          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 pointer-events-none">
+                            {form.unidade}
+                          </span>
+                        </div>
+                        <div className="relative">
+                          <input
+                            id="insumo-qtd-sub"
+                            type="number"
+                            min={0}
+                            max={999999}
+                            step="1"
+                            value={qtdComposta.sub}
+                            onChange={(e) => updateQtdComposta('sub', e.target.value)}
+                            placeholder="0"
+                            aria-label={`Quantidade em ${SUB_UNIDADE_POR_UNIDADE[form.unidade]}`}
+                            className={`${inputClass} font-mono pr-8`}
+                          />
+                          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 pointer-events-none">
+                            {SUB_UNIDADE_POR_UNIDADE[form.unidade]}
+                          </span>
+                        </div>
+                      </div>
+                      {form.qtd !== '' && (
+                        <p className="text-[10px] text-slate-400 font-mono pl-0.5">
+                          Total: {Number(form.qtd).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} {form.unidade}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <input
+                      id="insumo-qtd"
+                      type="number"
+                      min={0}
+                      max={9999999.999}
+                      step="0.001"
+                      value={form.qtd}
+                      onChange={(e) => update('qtd', e.target.value)}
+                      placeholder="0.00"
+                      className={`${inputClass} font-mono`}
+                      required
+                    />
+                  )}
                 </div>
 
                 <div>
                   <label htmlFor="insumo-custo" className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
                     <DollarSign className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{PRECO_LABEL_POR_UNIDADE[form.unidade] ?? `Preço por (${form.unidade})`}</span>
+                    <span>{getPrecoLabelPorUnidade(form.unidade)} ({form.unidade})</span>
                   </label>
                   <input
                     id="insumo-custo"
                     type="number"
                     min={0}
+                    max={99999999.99}
                     step="0.01"
                     value={form.custo}
                     onChange={(e) => update('custo', e.target.value)}
@@ -288,7 +371,8 @@ export function AddInsumoModal({
                     id="insumo-min"
                     type="number"
                     min={0}
-                    step="0.1"
+                    max={9999999.999}
+                    step="0.001"
                     value={form.min}
                     onChange={(e) => update('min', e.target.value)}
                     placeholder="5"

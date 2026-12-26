@@ -11,23 +11,20 @@ import { usePermissaoPagina } from '@/features/departamentos/hooks/usePermissaoP
 
 import { EstoqueSidebar } from './Sidebar/EstoqueSidebar';
 import { EstoquePanel } from './Estoque/EstoquePanel';
-import { ProdutosPesadosPanel } from './ProdutosPesados/ProdutosPesadosPanel';
 import { FornecedoresPanel } from './Fornecedores/FornecedoresPanel';
-import { BalancoPanel } from './Balanco/BalancoPanel';
 import { AddInsumoModal } from './Modals/AddInsumoModal';
+import { AddProdutoPesadoModal } from './Modals/AddProdutoPesadoModal';
 import { DeleteInsumoModal } from './Modals/DeleteInsumoModal';
 import { AddFornecedorModal } from './Modals/AddFornecedorModal';
 import { DeleteFornecedorModal } from './Modals/DeleteFornecedorModal';
 import { useEstoque } from '../hooks/useEstoque';
 import { useProdutosPesados } from '../hooks/useProdutosPesados';
 import { useFornecedores } from '../hooks/useFornecedores';
-import type { EstoqueSubModule, Fornecedor, Insumo, NovoFornecedor, NovoInsumo } from '../types';
+import type { EstoqueSubModule, Fornecedor, Insumo, NovoFornecedor, NovoInsumo, NovoProdutoPesado } from '../types';
 
 const ESTOQUE_SUBMODULE_TO_SLUG: Record<EstoqueSubModule, string> = {
   estoque: 'estoque:controle',
-  'produtos-pesados': 'estoque:produtos-pesados',
   fornecedores: 'estoque:fornecedores',
-  balanco: 'estoque:balanco',
 };
 
 export default function EstoqueView() {
@@ -37,9 +34,7 @@ export default function EstoqueView() {
   const allowedSubModules = useMemo<EstoqueSubModule[]>(() => {
     const all: EstoqueSubModule[] = [
       'estoque',
-      'produtos-pesados',
       'fornecedores',
-      'balanco',
     ];
     return all.filter((sub) => can('view', ESTOQUE_SUBMODULE_TO_SLUG[sub]));
   }, [can]);
@@ -59,6 +54,8 @@ export default function EstoqueView() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingInsumo, setEditingInsumo] = useState<Insumo | null>(null);
   const [deletingInsumo, setDeletingInsumo] = useState<Insumo | null>(null);
+  const [weighingInsumo, setWeighingInsumo] = useState<Insumo | null>(null);
+  const [weighingMode, setWeighingMode] = useState<'pesar' | 'saida'>('pesar');
 
   // Estados de Modais de Fornecedores
   const [showAddFornecedorModal, setShowAddFornecedorModal] = useState(false);
@@ -103,6 +100,44 @@ export default function EstoqueView() {
     }
   };
 
+  const handleWeighInsumo = async (dados: NovoProdutoPesado) => {
+    if (!weighingInsumo) return;
+    const pesoPesado = Number((dados.pesoUnitarioKg * dados.quantidadePacotes).toFixed(3));
+    try {
+      await produtosPesadosHook.addProdutoPesado(dados);
+      const novoSaldo = await estoque.ajustarEstoque(weighingInsumo.id, -pesoPesado);
+      toast.success(
+        `${pesoPesado} ${weighingInsumo.unidade} separados (${dados.nome})! Estoque de ${weighingInsumo.nome} atualizado para ${novoSaldo} ${weighingInsumo.unidade}.`
+      );
+      setWeighingInsumo(null);
+    } catch {
+      toast.error('Não foi possível registrar a pesagem do insumo.');
+      throw new Error('weigh-insumo-failed');
+    }
+  };
+
+  const handleBaixaPesadoInsumo = async (quantidade: number) => {
+    if (!weighingInsumo) return;
+    try {
+      const novoSaldoPesado = await produtosPesadosHook.darBaixaPesadoInsumo(
+        weighingInsumo.id,
+        quantidade,
+        'Consumo / Saída de produto pesado'
+      );
+      toast.success(
+        `Saída de ${quantidade} ${weighingInsumo.unidade} registrada! Saldo pesado de ${weighingInsumo.nome}: ${novoSaldoPesado} ${weighingInsumo.unidade}.`
+      );
+      setWeighingInsumo(null);
+    } catch (err) {
+      toast.error(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Não foi possível dar baixa no produto pesado.'
+      );
+      throw err;
+    }
+  };
+
   // Handlers de Fornecedores
   const handleAddFornecedor = async (novo: NovoFornecedor) => {
     try {
@@ -138,6 +173,36 @@ export default function EstoqueView() {
   };
 
   const fornecedoresNomes = fornecedoresHook.fornecedores.map((f) => f.nome);
+  const insumosDisponiveis = useMemo(
+    () => estoque.items.map((i) => `${i.nome} (${i.codigo})`),
+    [estoque.items]
+  );
+
+  const weighedByInsumoId = useMemo(() => {
+    const map: Record<number, number> = {};
+    for (const insumo of estoque.items) {
+      const codigoTag = `(${insumo.codigo})`.toLowerCase();
+      const nomeNorm = insumo.nome.trim().toLowerCase();
+      const total = produtosPesadosHook.items.reduce((acc, prod) => {
+        if (prod.insumoOrigemId && prod.insumoOrigemId === insumo.id) {
+          return acc + (Number(prod.pesoTotalKg) || 0);
+        }
+        const origem = (prod.insumoOrigem || '').trim().toLowerCase();
+        const prodNome = (prod.nome || '').trim().toLowerCase();
+        if (
+          (origem && (origem.includes(codigoTag) || origem === nomeNorm)) ||
+          prodNome.startsWith(`${nomeNorm} (pesado`)
+        ) {
+          return acc + (Number(prod.pesoTotalKg) || 0);
+        }
+        return acc;
+      }, 0);
+      if (total > 0) {
+        map[insumo.id] = Number(total.toFixed(3));
+      }
+    }
+    return map;
+  }, [estoque.items, produtosPesadosHook.items]);
 
   if (allowedSubModules.length === 0) {
     return (
@@ -176,7 +241,6 @@ export default function EstoqueView() {
           active={activeSubModule}
           allowedSubModules={allowedSubModules}
           lowStockCount={estoque.lowStockCount}
-          lowWeighedCount={produtosPesadosHook.lowWeighedCount}
           onChange={setActiveSubModule}
         />
 
@@ -187,6 +251,7 @@ export default function EstoqueView() {
                 key="estoque"
                 estoque={estoque}
                 fornecedores={fornecedoresHook.fornecedores}
+                weighedByInsumoId={weighedByInsumoId}
                 onAddInsumo={() => {
                   if (!can('create', 'estoque:controle')) {
                     toast.error('Você não tem permissão para adicionar insumos.');
@@ -209,26 +274,27 @@ export default function EstoqueView() {
                   }
                   setDeletingInsumo(insumo);
                 }}
+                onWeighInsumo={(insumo, mode = 'pesar') => {
+                  if (
+                    !can('create', 'estoque:controle') &&
+                    !can('edit', 'estoque:controle') &&
+                    !can('movimentar', 'estoque:controle') &&
+                    !can('create', 'estoque:produtos-pesados') &&
+                    !can('edit', 'estoque:produtos-pesados')
+                  ) {
+                    toast.error('Você não tem permissão para movimentar produtos pesados.');
+                    return;
+                  }
+                  setWeighingMode(mode);
+                  setWeighingInsumo(insumo);
+                }}
                 onNavigateToFornecedores={() => {
                   if (allowedSubModules.includes('fornecedores')) {
                     setActiveSubModule('fornecedores');
                   }
                 }}
-                onNavigateToBalanco={() => {
-                  if (allowedSubModules.includes('balanco')) {
-                    setActiveSubModule('balanco');
-                  } else {
-                    toast.error('Você não tem permissão para acessar Balanço de Estoque.');
-                  }
-                }}
               />
-            ) : activeSubModule === 'produtos-pesados' ? (
-              <ProdutosPesadosPanel
-                key="produtos-pesados"
-                produtosPesados={produtosPesadosHook}
-                insumosDisponiveis={estoque.items.map((i) => `${i.nome} (${i.codigo})`)}
-              />
-            ) : activeSubModule === 'fornecedores' ? (
+            ) : (
               <FornecedoresPanel
                 key="fornecedores"
                 fornecedoresHook={fornecedoresHook}
@@ -255,8 +321,6 @@ export default function EstoqueView() {
                   setDeletingFornecedor(fornecedor);
                 }}
               />
-            ) : (
-              <BalancoPanel key="balanco" estoque={estoque} />
             )}
           </AnimatePresence>
         </div>
@@ -285,6 +349,18 @@ export default function EstoqueView() {
         insumo={deletingInsumo}
         onClose={() => setDeletingInsumo(null)}
         onConfirm={handleConfirmDelete}
+      />
+
+      {/* Modal de Pesagem / Fracionamento e Saída de Insumo Pesado */}
+      <AddProdutoPesadoModal
+        open={Boolean(weighingInsumo)}
+        sourceInsumo={weighingInsumo}
+        pesoPesadoAtual={weighingInsumo ? weighedByInsumoId[weighingInsumo.id] ?? 0 : 0}
+        initialMode={weighingMode}
+        insumosDisponiveis={estoque.items.map((i) => `${i.nome} (${i.codigo})`)}
+        onClose={() => setWeighingInsumo(null)}
+        onSubmit={handleWeighInsumo}
+        onBaixaPesado={handleBaixaPesadoInsumo}
       />
 
       {/* Modal de Cadastro de Fornecedor */}
