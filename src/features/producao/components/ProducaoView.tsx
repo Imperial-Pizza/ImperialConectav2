@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ChefHat, LockOpen, PowerOff, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, ShieldAlert } from 'lucide-react';
 import { Toaster } from 'react-hot-toast';
 import { AppShell } from '@/layouts/AppShell';
 import { usePermissaoPagina } from '@/features/departamentos/hooks/usePermissaoPagina';
@@ -24,12 +24,9 @@ export default function ProducaoView() {
     totalComandasBruto,
     montadores,
     metricas,
-    sequencia,
     isLoading,
     busca,
     setBusca,
-    montadorFiltro,
-    setMontadorFiltro,
     registrarComandas,
     avancarStatus,
     atribuirMontador,
@@ -88,68 +85,17 @@ export default function ProducaoView() {
       <Toaster position="top-right" />
 
       <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        {/* Cabeçalho operacional */}
-        <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="w-10 h-10 rounded-xl bg-red-50 text-red-600 border border-red-200/70 flex items-center justify-center shadow-2xs">
-                <ChefHat className="w-5 h-5" />
-              </span>
-              <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-                Produção
-              </h1>
-              {turnoEncerrado ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-100 text-red-700 text-xs font-bold">
-                  Cozinha encerrada
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-xs font-bold">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  Turno aberto
-                </span>
-              )}
-            </div>
-            <p className="text-sm text-slate-500">
-              Registre novas comandas e acompanhe as etapas da produção em tempo real.
-            </p>
-          </div>
-
-          {canEncerrarTurno && (
-            <div className="flex items-center flex-wrap gap-2.5">
-              {turnoEncerrado ? (
-                <button
-                  type="button"
-                  onClick={reabrirCozinha}
-                  className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
-                >
-                  <LockOpen className="w-4 h-4" />
-                  <span>Reabrir cozinha</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowEncerrarModal(true)}
-                  className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-red-700 hover:bg-red-800 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
-                >
-                  <PowerOff className="w-4 h-4" />
-                  <span>Encerrar cozinha</span>
-                </button>
-              )}
-            </div>
-          )}
-        </header>
-
         {/* Toolbar & Filtros */}
         <ComandasToolbar
           busca={busca}
           onBuscaChange={setBusca}
-          montadorFiltro={montadorFiltro}
-          onMontadorFiltroChange={setMontadorFiltro}
-          montadores={montadores}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           turnoEncerrado={turnoEncerrado}
           canAdicionar={canCreateComanda}
+          canEncerrarTurno={canEncerrarTurno}
+          onEncerrarCozinha={() => setShowEncerrarModal(true)}
+          onReabrirCozinha={reabrirCozinha}
           onAdicionarComanda={() => {
             setEditingComanda(null);
             setShowRegistrarModal(true);
@@ -211,7 +157,6 @@ export default function ProducaoView() {
         open={showRegistrarModal}
         editingComanda={editingComanda}
         montadores={montadores}
-        sequencia={sequencia}
         onClose={() => {
           setShowRegistrarModal(false);
           setEditingComanda(null);

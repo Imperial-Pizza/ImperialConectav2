@@ -68,19 +68,36 @@ export function AtribuirMontadorModal({
               <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                 Novo montador responsável
               </label>
-              <select
-                required
-                value={selectedId}
-                onChange={(e) => setSelectedId(e.target.value)}
-                className="w-full h-11 px-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
-              >
-                <option value="">Selecione o montador</option>
-                {montadores.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.nome}
-                  </option>
-                ))}
-              </select>
+              {montadores.length === 0 ? (
+                <p className="text-xs text-slate-500 py-2">
+                  Nenhum montador disponível.
+                </p>
+              ) : (
+                <div
+                  role="group"
+                  aria-label="Novo montador responsável"
+                  className="grid grid-cols-2 gap-2"
+                >
+                  {montadores.map((m) => {
+                    const selected = selectedId === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setSelectedId(selected ? '' : m.id)}
+                        className={`h-11 px-3.5 rounded-xl border text-sm font-semibold transition-all cursor-pointer truncate ${
+                          selected
+                            ? 'bg-blue-600 text-white border-blue-600 ring-2 ring-blue-500/25 shadow-sm'
+                            : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        {m.nome}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">
@@ -239,7 +256,6 @@ export function EncerrarCozinhaModal({
   onClose,
   onConfirm,
 }: EncerrarCozinhaModalProps) {
-  const [observacoes, setObservacoes] = useState('');
   const [saving, setSaving] = useState(false);
 
   if (!open) return null;
@@ -248,8 +264,7 @@ export function EncerrarCozinhaModal({
     e.preventDefault();
     setSaving(true);
     try {
-      await onConfirm(observacoes.trim() || undefined);
-      setObservacoes('');
+      await onConfirm();
       onClose();
     } finally {
       setSaving(false);
@@ -291,20 +306,7 @@ export function EncerrarCozinhaModal({
               </div>
             )}
 
-            <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                Observações do fechamento (opcional)
-              </label>
-              <textarea
-                rows={3}
-                value={observacoes}
-                onChange={(e) => setObservacoes(e.target.value)}
-                placeholder="Ex.: Sobrou massa G, forno desligado às 23:40..."
-                className="w-full p-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
+            <div className="flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={onClose}
