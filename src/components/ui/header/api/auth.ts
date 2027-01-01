@@ -1,7 +1,10 @@
+import { normalizeApiUrl } from '@/lib/api';
 import { forceLogoutAndRedirect, getToken, isTokenExpired } from '@/lib/auth';
 
 export async function getMe() {
-  const apiUrl = process.env.NEXT_PUBLIC_AUTH_API_URL || 'http://localhost:8020/api';
+  const apiUrl = normalizeApiUrl(
+    process.env.NEXT_PUBLIC_AUTH_API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8020/api'
+  );
   
   if (typeof window === 'undefined') {
     return null;
@@ -51,7 +54,9 @@ export async function getMe() {
 }
 
 export async function logout() {
-  const apiUrl = process.env.NEXT_PUBLIC_AUTH_API_URL || 'http://localhost:8020/api';
+  const apiUrl = normalizeApiUrl(
+    process.env.NEXT_PUBLIC_AUTH_API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8020/api'
+  );
   
   const token = localStorage.getItem('imperial_token') || sessionStorage.getItem('imperial_token');
   const headers: HeadersInit = {

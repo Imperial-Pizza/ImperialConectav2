@@ -1,3 +1,4 @@
+import { normalizeApiUrl } from '@/lib/api';
 import { forceLogoutAndRedirect, getToken, isTokenExpired } from '@/lib/auth';
 import type {
   Comanda,
@@ -12,9 +13,9 @@ import type {
   TurnoCozinha,
 } from '../types';
 
-const PRODUCAO_API_URL = (
+const PRODUCAO_API_URL = normalizeApiUrl(
   process.env.NEXT_PUBLIC_PRODUCAO_API_URL || 'http://localhost:8040/api'
-).replace(/\/+$/, '');
+);
 
 export class ProducaoApiError extends Error {
   status: number;

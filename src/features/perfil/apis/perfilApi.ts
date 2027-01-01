@@ -1,11 +1,14 @@
 // src/features/perfil/apis/perfilApi.ts
 
+import { normalizeApiUrl } from '@/lib/api';
 import { forceLogoutAndRedirect, getToken, isTokenExpired } from '@/lib/auth';
 import type { ProfileData, UpdateProfilePayload, UpdateProfileResponse } from '../types';
 
 // API unificada KodyVera (Auth + RH)
-const AUTH_API_URL = process.env.NEXT_PUBLIC_AUTH_API_URL || 'http://localhost:8020/api';
-const API_URL = process.env.NEXT_PUBLIC_API_URL || AUTH_API_URL;
+const AUTH_API_URL = normalizeApiUrl(
+  process.env.NEXT_PUBLIC_AUTH_API_URL || 'http://localhost:8020/api'
+);
+const API_URL = normalizeApiUrl(process.env.NEXT_PUBLIC_API_URL || AUTH_API_URL);
 
 const getHeaders = () => {
   const token = getToken();

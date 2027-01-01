@@ -1,7 +1,11 @@
 // src/features/auth/apis/authApi.ts
 // Integração com a API unificada KodyVera (Auth + RH): http://localhost:8020/api
 
-const API_URL = process.env.NEXT_PUBLIC_AUTH_API_URL || 'http://localhost:8020/api';
+import { normalizeApiUrl } from '@/lib/api';
+
+const API_URL = normalizeApiUrl(
+  process.env.NEXT_PUBLIC_AUTH_API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8020/api'
+);
 const APP_KEY = 'imperial-conecta';
 
 const defaultHeaders = {

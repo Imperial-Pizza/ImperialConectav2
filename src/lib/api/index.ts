@@ -1,6 +1,18 @@
 import { forceLogoutAndRedirect, getToken, isTokenExpired } from '@/lib/auth';
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? '';
+/**
+ * Normaliza URLs das APIs na Hostinger: o subdomínio `apis.imperalconecta.com`
+ * aponta para um IP legado sem resposta (timeout), enquanto a pasta `/apis/...`
+ * no domínio raiz `https://imperalconecta.com/apis/...` está ativa via Hostinger CDN.
+ */
+export function normalizeApiUrl(rawUrl: string): string {
+  return rawUrl
+    .trim()
+    .replace(/^https?:\/\/apis\.imperalconecta\.com(?=\/|$)/i, 'https://imperalconecta.com/apis')
+    .replace(/\/+$/, '');
+}
+
+const BASE_URL = normalizeApiUrl(process.env.NEXT_PUBLIC_API_URL ?? '');
 
 export async function apiGet<T>(endpoint: string): Promise<T> {
   const res = await fetch(`${BASE_URL}${endpoint}`);
@@ -22,7 +34,9 @@ export async function apiPost<T>(endpoint: string, body: unknown): Promise<T> {
 // Requisições autenticadas (Bearer token salvo no login)
 // =============================================================================
 
-const AUTH_API_URL = process.env.NEXT_PUBLIC_AUTH_API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8020/api';
+const AUTH_API_URL = normalizeApiUrl(
+  process.env.NEXT_PUBLIC_AUTH_API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8020/api'
+);
 
 interface ApiRequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';

@@ -1,3 +1,4 @@
+import { normalizeApiUrl } from '@/lib/api';
 import { forceLogoutAndRedirect, getToken, isTokenExpired } from '@/lib/auth';
 import type {
   AjustePonto,
@@ -15,8 +16,9 @@ import type {
   TotemRedeAdminData,
 } from '../types';
 
-const PONTO_API_URL =
-  process.env.NEXT_PUBLIC_PONTO_API_URL || 'http://localhost:8030/api';
+const PONTO_API_URL = normalizeApiUrl(
+  process.env.NEXT_PUBLIC_PONTO_API_URL || 'http://localhost:8030/api'
+);
 
 let cachedPublicIps: {
   ipv4: string | null;

@@ -1,5 +1,6 @@
 // src/features/departamentos/apis/departamentosApi.ts
 
+import { normalizeApiUrl } from '@/lib/api';
 import { forceLogoutAndRedirect, getToken, isTokenExpired } from '@/lib/auth';
 import type {
   DepartamentoDetailResponse,
@@ -13,7 +14,9 @@ import type {
   PermissoesPorPaginaMap,
 } from '../types';
 
-const AUTH_API_URL = process.env.NEXT_PUBLIC_AUTH_API_URL || 'http://localhost:8020/api';
+const AUTH_API_URL = normalizeApiUrl(
+  process.env.NEXT_PUBLIC_AUTH_API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8020/api'
+);
 
 function getHeaders(): HeadersInit {
   const token = getToken();

@@ -1,5 +1,6 @@
 // src/features/estoque/apis/estoqueApi.ts
 
+import { normalizeApiUrl } from '@/lib/api';
 import { forceLogoutAndRedirect, getToken, isTokenExpired } from '@/lib/auth';
 import type {
   Fornecedor,
@@ -10,8 +11,9 @@ import type {
   ProdutoPesado,
 } from '../types';
 
-const API_URL =
-  process.env.NEXT_PUBLIC_ESTOQUE_API_URL || 'http://localhost:8010/api';
+const API_URL = normalizeApiUrl(
+  process.env.NEXT_PUBLIC_ESTOQUE_API_URL || 'http://localhost:8010/api'
+);
 
 function headers(): HeadersInit {
   const token = getToken();
