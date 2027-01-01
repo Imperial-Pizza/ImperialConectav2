@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, Fingerprint, RefreshCw, ShieldAlert } from 'lucide-react';
 import { Toaster } from 'react-hot-toast';
+import { Portal } from '@/components/ui/Portal';
 import { AppShell } from '@/layouts/AppShell';
 import { usePermissaoPagina } from '@/features/departamentos/hooks/usePermissaoPagina';
 import { useProducao } from '../hooks/useProducao';
@@ -20,6 +21,7 @@ import { RegistrarComandaModal } from './RegistrarComandaModal';
 export default function ProducaoView() {
   const {
     turno,
+    liberacao,
     comandas,
     totalComandasBruto,
     montadores,
@@ -34,6 +36,7 @@ export default function ProducaoView() {
     registrarErro,
     encerrarCozinha,
     reabrirCozinha,
+    recarregar,
   } = useProducao();
 
   const router = useRouter();
@@ -52,7 +55,15 @@ export default function ProducaoView() {
   const [errorComanda, setErrorComanda] = useState<Comanda | null>(null);
   const [showEncerrarModal, setShowEncerrarModal] = useState(false);
 
-  const turnoEncerrado = turno?.status === 'encerrado';
+  const turnoEncerrado =
+    turno?.status === 'encerrado' || liberacao?.estado === 'encerrada';
+  const aguardandoMontador =
+    !isLoading &&
+    !turnoEncerrado &&
+    (liberacao?.estado === 'aguardando_montador' ||
+      turno?.status === 'aguardando_montador' ||
+      liberacao?.liberada === false);
+  const operacaoBloqueada = turnoEncerrado || aguardandoMontador;
 
   if (!isLoadingPermissoes && !canViewProducao) {
     return (
@@ -82,7 +93,21 @@ export default function ProducaoView() {
 
   return (
     <AppShell activeModule="producao">
-      <Toaster position="top-right" />
+      <Portal>
+        <Toaster
+          position="top-right"
+          containerStyle={{ zIndex: 99999 }}
+          toastOptions={{
+            duration: 4500,
+            style: {
+              borderRadius: '14px',
+              fontSize: '13px',
+              fontWeight: 600,
+              maxWidth: '420px',
+            },
+          }}
+        />
+      </Portal>
 
       <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         {/* Toolbar & Filtros */}
@@ -92,6 +117,8 @@ export default function ProducaoView() {
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           turnoEncerrado={turnoEncerrado}
+          aguardandoMontador={aguardandoMontador}
+          liberacao={liberacao}
           canAdicionar={canCreateComanda}
           canEncerrarTurno={canEncerrarTurno}
           onEncerrarCozinha={() => setShowEncerrarModal(true)}
@@ -101,6 +128,48 @@ export default function ProducaoView() {
             setShowRegistrarModal(true);
           }}
         />
+
+        {/* Observação de bloqueio: cozinha só abre quando um Montador bater o ponto */}
+        {aguardandoMontador && (
+          <div
+            role="status"
+            className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs"
+          >
+            <div className="flex items-start gap-3.5">
+              <span className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 border border-amber-200 flex items-center justify-center shrink-0">
+                <Fingerprint className="w-5 h-5" />
+              </span>
+              <div className="space-y-0.5">
+                <h3 className="text-sm font-bold text-amber-950">
+                  Cozinha aguardando batida de ponto de Montador
+                </h3>
+                <p className="text-xs text-amber-800 leading-relaxed">
+                  {liberacao?.motivo ||
+                    'Observação: a cozinha só abre automaticamente quando um colaborador com cargo Montador bater o ponto de entrada.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+              <button
+                type="button"
+                onClick={() => void recarregar()}
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-white hover:bg-amber-100/60 border border-amber-300 text-amber-900 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Verificar agora</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push('/ponto')}
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+              >
+                <Fingerprint className="w-3.5 h-3.5" />
+                <span>Ir para Ponto</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Lista / Grade de Comandas */}
         {isLoading ? (
@@ -115,10 +184,18 @@ export default function ProducaoView() {
         ) : comandas.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200/80 p-10 text-center space-y-2">
             <p className="text-sm font-semibold text-slate-700">
-              Nenhuma comanda encontrada para os filtros atuais.
+              {aguardandoMontador
+                ? 'A operação será liberada assim que um Montador bater o ponto de entrada.'
+                : 'Nenhuma comanda encontrada para os filtros atuais.'}
             </p>
             <p className="text-xs text-slate-500">
-              Clique em <strong>+ Adicionar comanda</strong> para registrar uma nova produção.
+              {aguardandoMontador
+                ? 'A tela atualiza automaticamente a cada 30 segundos ou ao clicar em "Verificar agora".'
+                : (
+                  <>
+                    Clique em <strong>+ Adicionar comanda</strong> para registrar uma nova produção.
+                  </>
+                )}
             </p>
           </div>
         ) : (
@@ -135,7 +212,7 @@ export default function ProducaoView() {
                 key={comanda.id}
                 comanda={comanda}
                 viewMode={viewMode}
-                disabled={turnoEncerrado}
+                disabled={operacaoBloqueada}
                 canAvancar={canAvancarStatus}
                 canEditar={canEditComanda}
                 canRegistrarErro={canRegistrarErro}

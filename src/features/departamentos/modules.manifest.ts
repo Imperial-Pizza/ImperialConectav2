@@ -335,6 +335,19 @@ export const SYSTEM_MODULES_MANIFEST: ModuloManifestItem[] = [
           { method: 'GET', path: '/api/ponto/equipe', acao: 'view', servico: 'ponto' },
         ],
       },
+      {
+        slug: 'relatorios:producao-ranking',
+        moduloSlug: 'relatorios',
+        nome: 'Produção & Ranking de Montadores',
+        descricao:
+          'Ranking de montadores por comandas, pizzas equivalentes, pontos de produção e mix de produtos especiais',
+        icone: 'Award',
+        acoesSuportadas: ['view'],
+        extrasSuportados: [{ code: 'export', label: 'Exportar Relatório' }],
+        endpoints: [
+          { method: 'GET', path: '/api/producao/relatorios/ranking', acao: 'view', servico: 'producao' },
+        ],
+      },
     ],
   },
   {

@@ -38,13 +38,44 @@ export function calcularSequenciaComandas(
 }
 
 /**
- * Faz o parse de uma string de comandas como "7, 8, 9" em lista ordenada e única de números válidos.
+ * Faz o parse de uma string de comandas como "7, 8, 9" (ou com atalho "1, 2, 3=4, 5" / "3:4")
+ * retornando a lista única de números válidos e eventuais quantidades individuais digitadas inline.
+ */
+export function parseComandasInput(input: string): {
+  numeros: number[];
+  inlineQtdMap: Record<number, number>;
+} {
+  const tokens = input
+    .split(/[,\s;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const numerosSet = new Set<number>();
+  const inlineQtdMap: Record<number, number> = {};
+
+  for (const token of tokens) {
+    const match = /^(\d+)(?:[:=](\d+))?$/.exec(token);
+    if (!match) continue;
+    const numero = Number.parseInt(match[1], 10);
+    if (!Number.isInteger(numero) || numero <= 0) continue;
+    numerosSet.add(numero);
+    if (match[2] !== undefined) {
+      const qtd = Number.parseInt(match[2], 10);
+      if (Number.isInteger(qtd) && qtd >= 0) {
+        inlineQtdMap[numero] = qtd;
+      }
+    }
+  }
+
+  return {
+    numeros: Array.from(numerosSet),
+    inlineQtdMap,
+  };
+}
+
+/**
+ * Faz o parse de uma string de comandas como "7, 8, 9" em lista única de números válidos.
  */
 export function parseNumerosComanda(input: string): number[] {
-  const parts = input
-    .split(/[,\s;]+/)
-    .map((s) => Number.parseInt(s.trim(), 10))
-    .filter((n) => Number.isInteger(n) && n > 0);
-
-  return Array.from(new Set(parts));
+  return parseComandasInput(input).numeros;
 }

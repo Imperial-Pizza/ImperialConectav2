@@ -8,6 +8,7 @@ import { logout } from '@/components/ui/header/api/auth';
 
 import { WelcomeSection } from './welcome/WelcomeSection';
 import BeneficiosSection from './Beneficios/BeneficiosSection';
+import { PizzasVendidasSection } from './PizzasVendidas/PizzasVendidasSection';
 import ModulesSection from './Modules/ModulesSection';
 import EventosSection from './eventos/EventosSection';
 import AvisosSection from './Avisos/AvisosSection';
@@ -85,6 +86,8 @@ export default function DashboardView() {
       {/* Main content */}
       <main className="relative z-10 mx-auto w-full max-w-7xl flex-1 space-y-10 px-6 py-8">
         <WelcomeSection />
+
+        {can('view', 'relatorios:producao-ranking') && <PizzasVendidasSection />}
 
         {can('view', 'dashboard:beneficios') && <BeneficiosSection />}
 

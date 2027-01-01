@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { AlertTriangle, Lock, UserPlus, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Check, Lock, Search, UserPlus, X } from 'lucide-react';
 import { Portal } from '@/components/ui/Portal';
 import type { Comanda, Montador } from '../types';
 
@@ -19,7 +19,19 @@ export function AtribuirMontadorModal({
   onConfirm,
 }: AtribuirMontadorModalProps) {
   const [selectedId, setSelectedId] = useState(comanda?.montadorId ?? '');
+  const [busca, setBusca] = useState('');
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setSelectedId(comanda?.montadorId ?? '');
+    setBusca('');
+  }, [comanda]);
+
+  const filtrados = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    if (!q) return montadores;
+    return montadores.filter((m) => m.nome.toLowerCase().includes(q));
+  }, [montadores, busca]);
 
   if (!comanda) return null;
 
@@ -64,21 +76,39 @@ export function AtribuirMontadorModal({
           </div>
 
           <form onSubmit={handleSubmit} className="p-5 space-y-4">
-            <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            <div className="space-y-2">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Novo montador responsável
               </label>
+
+              {montadores.length > 6 && (
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={busca}
+                    onChange={(e) => setBusca(e.target.value)}
+                    placeholder="Filtrar montador..."
+                    className="w-full h-9 pl-8 pr-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                  />
+                </div>
+              )}
+
               {montadores.length === 0 ? (
                 <p className="text-xs text-slate-500 py-2">
                   Nenhum montador disponível.
+                </p>
+              ) : filtrados.length === 0 ? (
+                <p className="text-xs text-slate-500 py-2">
+                  Nenhum montador encontrado.
                 </p>
               ) : (
                 <div
                   role="group"
                   aria-label="Novo montador responsável"
-                  className="grid grid-cols-2 gap-2"
+                  className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-0.5"
                 >
-                  {montadores.map((m) => {
+                  {filtrados.map((m) => {
                     const selected = selectedId === m.id;
                     return (
                       <button
@@ -86,13 +116,18 @@ export function AtribuirMontadorModal({
                         type="button"
                         aria-pressed={selected}
                         onClick={() => setSelectedId(selected ? '' : m.id)}
-                        className={`h-11 px-3.5 rounded-xl border text-sm font-semibold transition-all cursor-pointer truncate ${
+                        className={`h-10 px-3 rounded-xl border text-xs sm:text-sm font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                           selected
                             ? 'bg-blue-600 text-white border-blue-600 ring-2 ring-blue-500/25 shadow-sm'
                             : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                         }`}
                       >
-                        {m.nome}
+                        {selected ? (
+                          <Check className="w-3.5 h-3.5 shrink-0" />
+                        ) : m.presente ? (
+                          <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Com ponto ativo" />
+                        ) : null}
+                        <span className="truncate">{m.nome}</span>
                       </button>
                     );
                   })}

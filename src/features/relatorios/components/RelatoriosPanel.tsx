@@ -16,6 +16,7 @@ const RELATORIO_TO_SLUG: Record<string, string> = {
   'estoque-valorizado': 'relatorios:estoque-valorizado',
   'estoque-movimentacoes': 'relatorios:movimentacoes',
   'presenca-equipe': 'relatorios:presenca',
+  'producao-ranking': 'relatorios:producao-ranking',
 };
 
 const RELATORIOS_INICIAIS: RelatorioCatalogoItem[] = [
@@ -64,6 +65,15 @@ const RELATORIOS_INICIAIS: RelatorioCatalogoItem[] = [
       'Acompanhamento diário de presenças, ausências, status de jornada e horários batidos pela equipe.',
     tags: ['Presença Diária'],
   },
+  {
+    id: 'producao-ranking',
+    codigo: 'REL-PRD-01',
+    titulo: 'Produção & Ranking da Cozinha',
+    categoria: 'Produção',
+    descricao:
+      'Ranking de montadores por comandas, pizzas equivalentes, pontos de produção e mix de produtos especiais.',
+    tags: ['Ranking', 'Montadores'],
+  },
 ];
 
 export function RelatoriosPanel() {
@@ -96,6 +106,7 @@ export function RelatoriosPanel() {
       'estoque-valorizado': '/relatorios/estoque-valorizado',
       'estoque-movimentacoes': '/relatorios/movimentacoes',
       'presenca-equipe': '/relatorios/presenca',
+      'producao-ranking': '/relatorios/producao-ranking',
     };
     const rota = rotas[item.id];
     if (rota) router.push(rota);

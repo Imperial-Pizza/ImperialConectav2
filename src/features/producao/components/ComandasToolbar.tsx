@@ -11,7 +11,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import type { ViewMode } from '../types';
+import type { LiberacaoCozinha, ViewMode } from '../types';
 
 interface ComandasToolbarProps {
   busca: string;
@@ -20,6 +20,8 @@ interface ComandasToolbarProps {
   onViewModeChange: (mode: ViewMode) => void;
   onAdicionarComanda: () => void;
   turnoEncerrado: boolean;
+  aguardandoMontador?: boolean;
+  liberacao?: LiberacaoCozinha | null;
   canAdicionar?: boolean;
   canEncerrarTurno?: boolean;
   onEncerrarCozinha?: () => void;
@@ -33,6 +35,8 @@ export function ComandasToolbar({
   onViewModeChange,
   onAdicionarComanda,
   turnoEncerrado,
+  aguardandoMontador = false,
+  liberacao,
   canAdicionar = true,
   canEncerrarTurno = false,
   onEncerrarCozinha,
@@ -69,11 +73,24 @@ export function ComandasToolbar({
             <h2 className="text-base sm:text-lg font-bold text-slate-900">
               Comandas da operação
             </h2>
-            {turnoEncerrado && (
+            {turnoEncerrado ? (
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 text-[11px] font-bold">
                 Cozinha encerrada
               </span>
-            )}
+            ) : aguardandoMontador ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                Aguardando ponto de montador
+              </span>
+            ) : liberacao?.liberada ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[11px] font-bold">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                {liberacao.montadoresPresentesCount}{' '}
+                {liberacao.montadoresPresentesCount === 1
+                  ? 'montador em turno'
+                  : 'montadores em turno'}
+              </span>
+            ) : null}
           </div>
           <p className="text-xs text-slate-500">
             No forno aparecem primeiro · clique na comanda ou no botão de etapa para avançar.
@@ -84,7 +101,14 @@ export function ComandasToolbar({
           {canAdicionar && (
             <button
               type="button"
-              disabled={turnoEncerrado}
+              disabled={turnoEncerrado || aguardandoMontador}
+              title={
+                aguardandoMontador
+                  ? 'A cozinha só abre quando um Montador bater o ponto'
+                  : turnoEncerrado
+                    ? 'A cozinha está encerrada'
+                    : undefined
+              }
               onClick={onAdicionarComanda}
               className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold shadow-xs transition-all active:scale-[0.98] cursor-pointer"
             >
